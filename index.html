@@ -222,8 +222,8 @@ function gen(L){
 
 /* ---------- circuit du tapis ---------- */
 /* circuit fermé en lacets : départ à la sortie (centre bas), les caisses tournent dans le sens du tracé */
-/* à partir du niveau 5, les deux lacets extérieurs sortent de l'écran par le haut : une partie des caisses tourne hors de vue */
-const hid=L=>L<5?0:Math.min(60+(L-5)*12,450);
+/* dès le niveau 1, les deux lacets extérieurs sortent de l'écran par le haut : une partie des caisses tourne hors de vue */
+const hid=L=>Math.min(60+(L-1)*12,450);
 let PP,PC,PLEN,CSL,BELT,HID=0;const ENTRY=150;
 function buildPath(h){
  HID=h;const yt=h?-h:22;
