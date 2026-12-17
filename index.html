@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Quai Express</title>
-<meta name="claude:search" content="Quai Express est un jeu de réflexion pour smartphone : des caisses colorées tournent sur un circuit sinueux et il faut envoyer au quai de chargement les camions de la bonne couleur, coincés dans un parking encombré. Chaque véhicule sort tout droit dans le sens de sa flèche ; aimant, hélicoptère, place VIP et roue de la chance aident à finir les niveaux. Jeu de type parking jam et tri de couleurs, vue de dessus en 2D.">
+<meta name="claude:search" content="Quai Express est un jeu de réflexion pour smartphone : des caisses colorées tournent sur un anneau alimenté par deux files d’attente et il faut envoyer au quai de chargement les camions de la bonne couleur, coincés dans un parking encombré. Chaque véhicule sort tout droit dans le sens de sa flèche ; aimant, hélicoptère, place VIP et roue de la chance aident à finir les niveaux. Jeu de type parking jam et tri de couleurs, vue de dessus en 2D.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#23252b">
 <meta name="mobile-web-app-capable" content="yes">
@@ -100,7 +100,7 @@ const W=420,H=830,ROAD_Y=347,DOCK_Y=294,SLW=50,SLX=10,SP=15,DOCKL=68;
 const HEAD={x:210,y:232};
 let COLS=9,ROWS=11,CELL=42,GX=21,GY=362;
 /* le parking s'agrandit avec les niveaux : 9×11, 10×12 (niv. 15), 11×13 (niv. 30), 12×14 (niv. 100) */
-function dims(L){buildPath(hid(L));const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=11+t;CELL=Math.min(378/COLS,462/ROWS);GX=(W-COLS*CELL)/2;GY=362+(462-ROWS*CELL)/2}
+function dims(L){const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=11+t;CELL=Math.min(378/COLS,462/ROWS);GX=(W-COLS*CELL)/2;GY=362+(462-ROWS*CELL)/2}
 const COLORS=['#e8434b','#2f7de1','#34b56a','#f5c518','#8e5bd8','#f58a1f','#ec5fa6','#23c4d8','#9a6a43','#f4f4f4','#9ccc2c'];
 const CN=['rouge','bleue','verte','jaune','violette','orange','rose','cyan','marron','blanche','citron'];
 const CAP={2:4,3:6,4:10};
@@ -180,7 +180,7 @@ function genParking(R,P){
 function genQueue(order,K,R){
   const q=[],act=[];let nx=0;
   while(act.length<K&&nx<order.length){act.push({c:order[nx].color,n:order[nx].cap});nx++}
-  while(act.length){const i=R()*act.length|0;q.push(act[i].c);if(--act[i].n===0){act.splice(i,1);if(nx<order.length){act.push({c:order[nx].color,n:order[nx].cap});nx++}}}
+  while(act.length){const i=R()*act.length|0;let m=Math.min(act[i].n,3+(R()*4|0));act[i].n-=m;while(m--)q.push(act[i].c);if(act[i].n===0){act.splice(i,1);if(nx<order.length){act.push({c:order[nx].color,n:order[nx].cap});nx++}}}
   return q;
 }
 /* vérifie qu'une solution existe avec 4 places de quai */
@@ -188,10 +188,11 @@ function genQueue(order,K,R){
    Blocage = quai plein et aucune caisse du circuit ne convient, circuit plein (l'entrepôt ne peut plus rien ajouter) */
 function solvable(order,q,slots){
   const cnt=new Array(COLORS.length).fill(0),dock=[];let n=0,wi=0,nx=0;
-  while(n<CSL&&wi<q.length){cnt[q[wi++]]++;n++}
+  const n0=Math.min(CSL,Math.ceil(q.length*FILL));
+  while(n<n0&&wi<q.length){cnt[q[wi++]]++;n++}
   for(;;){
     const v=dock.find(d=>cnt[d.c]>0);
-    if(v){cnt[v.c]--;n--;if(!--v.n)dock.splice(dock.indexOf(v),1);if(wi<q.length){cnt[q[wi++]]++;n++}continue}
+    if(v){cnt[v.c]--;n--;if(!--v.n)dock.splice(dock.indexOf(v),1);while(n<CSL&&wi<q.length){cnt[q[wi++]]++;n++}continue}
     if(nx>=order.length&&!dock.length)return true;
     if(dock.length<slots&&nx<order.length){dock.push({c:order[nx].color,n:order[nx].cap});nx++;continue}
     return false;
@@ -220,37 +221,37 @@ function gen(L){
   return best||last;
 }
 
-/* ---------- circuit du tapis ---------- */
-/* circuit fermé en lacets : départ à la sortie (centre bas), les caisses tournent dans le sens du tracé */
-/* dès le niveau 1, les deux lacets extérieurs sortent de l'écran par le haut : une partie des caisses tourne hors de vue */
-const hid=L=>Math.min(60+(L-1)*12,450);
-let PP,PC,PLEN,CSL,BELT,HID=0;const ENTRY=150;
-function buildPath(h){
- HID=h;const yt=h?-h:22;
- const CORN=[[210,232],[28,232],[28,yt],[80,yt],[80,178],[132,178],[132,22],[184,22],[184,178],[236,178],[236,22],[288,22],[288,178],[340,178],[340,yt],[392,yt],[392,232]];
- PP=[CORN[0]];PC=[0];
- const r=20,n=CORN.length;
- for(let i=1;i<n;i++){const P=CORN[i],A=CORN[i-1],B=CORN[(i+1)%n];
-  const l1=Math.hypot(P[0]-A[0],P[1]-A[1]),l2=Math.hypot(B[0]-P[0],B[1]-P[1]),u1=[(P[0]-A[0])/l1,(P[1]-A[1])/l1],u2=[(B[0]-P[0])/l2,(B[1]-P[1])/l2];
-  const s=[P[0]-u1[0]*r,P[1]-u1[1]*r],e=[P[0]+u2[0]*r,P[1]+u2[1]*r];
-  for(let k=0;k<=8;k++){const t=k/8,a=(1-t)*(1-t),b=2*(1-t)*t,c=t*t;PP.push([a*s[0]+b*P[0]+c*e[0],a*s[1]+b*P[1]+c*e[1]])}}
- PP.push(CORN[0]);
- for(let i=1;i<PP.length;i++)PC.push(PC[i-1]+Math.hypot(PP[i][0]-PP[i-1][0],PP[i][1]-PP[i-1][1]));
- PLEN=PC[PC.length-1];CSL=Math.floor(PLEN/SP);BELT=new Path2D();
- PP.forEach((p,i)=>i?BELT.lineTo(p[0],p[1]):BELT.moveTo(p[0],p[1]));BELT.closePath();
-}
-buildPath(0);
+/* ---------- circuit ---------- */
+/* anneau ovale épais de 3 rangs de caisses qui tourne sans arrêt (sens horaire), sortie en bas au centre.
+   Deux files d'attente arrivent des bords gauche et droit de l'écran : on n'en voit que le début. */
+const RC={x:210,y:122},RR=80,RS=100,SPC=14,FILL=.6;
+const PP=[],PC=[0];
+{const L=RC.x-RS/2,Rx=RC.x+RS/2;
+ PP.push([RC.x,RC.y+RR],[L,RC.y+RR]);
+ for(let k=1;k<=28;k++){const a=Math.PI/2+Math.PI*k/28;PP.push([L+RR*Math.cos(a),RC.y+RR*Math.sin(a)])}
+ PP.push([Rx,RC.y-RR]);
+ for(let k=1;k<=28;k++){const a=1.5*Math.PI+Math.PI*k/28;PP.push([Rx+RR*Math.cos(a),RC.y+RR*Math.sin(a)])}
+ PP.push([RC.x,RC.y+RR]);
+ for(let i=1;i<PP.length;i++)PC.push(PC[i-1]+Math.hypot(PP[i][0]-PP[i-1][0],PP[i][1]-PP[i-1][1]))}
+const PLEN=PC[PC.length-1],NC=Math.floor(PLEN/SPC),CSL=NC*3,
+      ENT=[RS/2+Math.PI*RR/2,RS/2+Math.PI*RR+RS+Math.PI*RR/2],TRACK=new Path2D();
+PP.forEach((p,i)=>i?TRACK.lineTo(p[0],p[1]):TRACK.moveTo(p[0],p[1]));TRACK.closePath();
 function posAt(d){d=((d%PLEN)+PLEN)%PLEN;let lo=1,hi=PC.length-1;while(lo<hi){const m=(lo+hi)>>1;if(PC[m]<d)lo=m+1;else hi=m}const i=lo,s=PC[i]-PC[i-1],t=s?(d-PC[i-1])/s:0;return{x:PP[i-1][0]+(PP[i][0]-PP[i-1][0])*t,y:PP[i-1][1]+(PP[i][1]-PP[i-1][1])*t}}
-const slotD=i=>(i*SP+S.off)%PLEN;
+/* position d'une case de l'anneau : colonne i/3, rang i%3 (intérieur, milieu, extérieur) */
+function cellPos(i){const d=(Math.floor(i/3)*SPC+S.off)%PLEN,p=posAt(d),a=posAt(d-1),b=posAt(d+1),tx=b.x-a.x,ty=b.y-a.y,l=Math.hypot(tx,ty)||1,o=(i%3-1)*14;return{x:p.x+ty/l*o,y:p.y-tx/l*o}}
+/* files d'attente : côté 0 = gauche, 1 = droite ; rang r -> colonne r/3 depuis l'anneau */
+const feedX=(s,j)=>s?372+j*14:48-j*14,feedY=k=>RC.y+(k-1)*14;
+function crossed(a,b,X){return(a<X&&b>=X)||(a<X+PLEN&&b>=X+PLEN)}
 
 /* ---------- niveau ---------- */
 function slotX(i){return SLX+i*SLW+25}
 function parkPos(v){const tx=v.head[0]-D[v.dir][0]*(v.len-1),ty=v.head[1]-D[v.dir][1]*(v.len-1);v.x=GX+((v.head[0]+tx)/2+.5)*CELL;v.y=GY+((v.head[1]+ty)/2+.5)*CELL}
 function buildLevel(L){
   dims(L);const lv=gen(L);
-  const n=Math.min(CSL,lv.q.length),loop=new Int8Array(CSL).fill(-1);
-  for(let k=0;k<n;k++)loop[CSL-1-Math.floor(k*CSL/n)]=lv.q[k];
-  S={L,veh:lv.veh,gar:lv.gar,order:lv.order,loop,wh:lv.q.slice(n),pp:new Float32Array(CSL),off:0,fly:[],
+  const n=Math.min(CSL,Math.ceil(lv.q.length*FILL)),loop=new Int8Array(CSL).fill(-1);
+  for(let k=0;k<n;k++)loop[CSL-1-k]=lv.q[k];
+  const rk=[0,0],wh=lv.q.slice(n).map((c,i)=>{const s=Math.floor(i/6)%2,r=rk[s]++;return{c,s,j:Math.floor(r/3)}});
+  S={L,veh:lv.veh,gar:lv.gar,order:lv.order,loop,wh,pp:new Float32Array(CSL),off:0,fly:[],
      slots:[{vip:1,open:0,lock:0,v:null},...[0,0,0,0].map(()=>({vip:0,open:1,lock:0,v:null})),...[0,0,0].map(()=>({vip:0,open:0,lock:1,v:null}))],
      unl:0,t:0,over:false,loseT:0,sel:null};
   S.veh.forEach(parkPos);
@@ -337,9 +338,9 @@ function endSel(){if(S)S.sel=null;$('banner').classList.remove('on')}
 function charge(){const s=S.sel;if(!s)return;if(s.paid)save.tokens-=PRICE[s.t];else save.inv[s.t]--;persist()}
 function applyMagnet(v){
   charge();endSel();let n=need(v),k=0;
-  for(let i=CSL-1;i>=0&&n>0;i--)if(S.loop[i]===v.color){const p=posAt(slotD(i));fly(p.x,p.y,v,v.color,.5+k*.06);S.loop[i]=-1;v.inc++;n--;k++}
+  for(let i=CSL-1;i>=0&&n>0;i--)if(S.loop[i]===v.color){const p=cellPos(i);fly(p.x,p.y,v,v.color,.5+k*.06);S.loop[i]=-1;v.inc++;n--;k++}
   /* s'il en manque sur le circuit, l'aimant les prend dans l'entrepôt */
-  for(let i=0;i<S.wh.length&&n>0;)if(S.wh[i]===v.color){const p=posAt(ENTRY);fly(p.x,207,v,v.color,.5+k*.06);S.wh.splice(i,1);v.inc++;n--;k++}else i++;
+  for(let i=0;i<S.wh.length&&n>0;)if(S.wh[i].c===v.color){const w=S.wh[i];fly(Math.min(Math.max(feedX(w.s,w.j),8),412),RC.y,v,v.color,.5+k*.06);S.wh.splice(i,1);v.inc++;n--;k++}else i++;
   arp([700,880,1050]);vib(30);
 }
 function applyHeli(v){
@@ -377,14 +378,16 @@ function update(dt){
     if(cellsOf(g.q[0]).every(c=>o[c]===-1)){g.t+=dt*sp;if(g.t>.35){const v=g.q.shift();v.state='park';v.pop=.3;parkPos(v);g.t=0;for(const c of cellsOf(v))o[c]=v.id}}else g.t=0;
   }
   for(const v of S.veh)if(v.state==='park'&&v.myst&&!v.rev&&!blocker(v,o)){v.rev=true;v.pop=.3;snd(900,.06)}
-  /* rotation continue du circuit : sortie au point 0, entrée de l'entrepôt au point ENTRY */
-  const st=Math.max(150,PLEN/14)*dt*sp,o0=S.off;S.off=(S.off+st)%PLEN;
-  for(let i=0;i<CSL;i++){
-    const a=(i*SP+o0)%PLEN,b=a+st;
-    if(S.loop[i]>=0&&b>=PLEN){const v=match(S.loop[i]);if(v){fly(HEAD.x,HEAD.y,v,S.loop[i],.28);S.loop[i]=-1;v.inc++}}
-    if(S.loop[i]<0&&S.wh.length&&((a<ENTRY&&b>=ENTRY)||(a<ENTRY+PLEN&&b>=ENTRY+PLEN))){S.loop[i]=S.wh.shift();S.pp[i]=.3}
-    if(S.pp[i]>0)S.pp[i]-=dt;
+  /* rotation continue de l'anneau : sortie au point 0 (bas, centre), entrées à gauche et à droite */
+  const st=60*dt*sp,o0=S.off;S.off=(S.off+st)%PLEN;
+  for(let c=0;c<NC;c++){
+    const a=(c*SPC+o0)%PLEN,b=a+st;
+    if(b>=PLEN)for(let k=0;k<3;k++){const i=c*3+k,col=S.loop[i];if(col<0)continue;const v=match(col);if(v){const p=cellPos(i);fly(p.x,p.y,v,col,.3);S.loop[i]=-1;v.inc++}}
+    for(let s=0;s<2;s++)if(S.wh.length&&S.wh[0].s===s&&crossed(a,b,ENT[s]))
+      for(let k=0;k<3&&S.wh.length&&S.wh[0].s===s;k++){const i=c*3+(s?2-k:k);if(S.loop[i]<0){S.loop[i]=S.wh.shift().c;S.pp[i]=.3}}
   }
+  for(let i=0;i<CSL;i++)if(S.pp[i]>0)S.pp[i]-=dt;
+  {const rk=[0,0];for(const w of S.wh){const t=Math.floor(rk[w.s]++/3);w.j+=(t-w.j)*Math.min(1,dt*8*sp);w.k=(rk[w.s]-1)%3}}
   for(let i=S.fly.length-1;i>=0;i--){const f=S.fly[i];f.t+=dt*sp/f.dur;if(f.t>=1){S.fly.splice(i,1);const v=f.v;v.inc--;v.load++;snd(420+v.load*45,.05,'triangle',.05);if(v.load>=v.cap){v.state='full';v.wait=.3;arp([520,780]);vib(30)}}}
   if(S.over)return;
   if(!S.wh.length&&!S.fly.length&&S.veh.every(v=>v.state==='gone')&&S.loop.every(c=>c<0)){win();return}
@@ -404,8 +407,12 @@ function drawBg(){
   for(let x=0;x<=W;x+=42){c.beginPath();c.moveTo(x,0);c.lineTo(x,252);c.stroke()}
   for(let y=0;y<=252;y+=42){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}
   c.lineJoin=c.lineCap='round';
-  c.strokeStyle='#2b2e35';c.lineWidth=30;c.stroke(BELT);
-  c.strokeStyle='#1a1c21';c.lineWidth=24;c.stroke(BELT);
+  c.strokeStyle='#8d93a3';c.lineWidth=60;c.stroke(TRACK);
+  c.fillStyle='#8d93a3';c.fillRect(-10,RC.y-29,80,58);c.fillRect(350,RC.y-29,80,58);
+  c.fillStyle='#22242a';c.fillRect(-10,RC.y-25,80,50);c.fillRect(350,RC.y-25,80,50);
+  c.fillStyle='#8d93a3';c.fillRect(RC.x-18,RC.y+RR,36,246-RC.y-RR);
+  c.strokeStyle='#22242a';c.lineWidth=50;c.stroke(TRACK);
+  c.fillStyle='#22242a';c.fillRect(RC.x-14,RC.y+RR,28,248-RC.y-RR);
   c.fillStyle='#a9a49a';c.fillRect(0,252,W,86);
   for(let x=-10;x<W;x+=16){c.fillStyle='#ffd23f';c.beginPath();c.moveTo(x,248);c.lineTo(x+8,248);c.lineTo(x+14,256);c.lineTo(x+6,256);c.fill()}
   c.fillStyle='#1a1c21';for(let x=-2;x<W;x+=16){c.beginPath();c.moveTo(x,248);c.lineTo(x+8,248);c.lineTo(x+14,256);c.lineTo(x+6,256);c.fill()}
@@ -478,10 +485,10 @@ function drawVeh(v,hi){
 function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bg,0,0);
   ctx.setTransform(sc*dpr,0,0,sc*dpr,0,0);
-  ctx.lineJoin=ctx.lineCap='butt';ctx.strokeStyle='#3a3e48';ctx.lineWidth=20;ctx.setLineDash([3,9]);ctx.lineDashOffset=-S.off;ctx.stroke(BELT);ctx.setLineDash([]);
-  for(let i=0;i<CSL;i++){const c=S.loop[i];if(c<0)continue;const p=posAt(slotD(i));crate(p.x,p.y,c,13.5*(1+Math.max(0,S.pp[i])))}
-  if(HID)for(const x of[54,366]){ctx.fillStyle='#23252b';rr(ctx,x-44,-12,88,32,8);ctx.fill();ctx.fillStyle='#ffd23f';ctx.fillRect(x-44,16,88,4)}
-  if(S.wh.length){const p=posAt(ENTRY);ctx.fillStyle='#ffd23f';rr(ctx,p.x-24,196,48,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.font='700 13px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+S.wh.length,p.x,207.5)}
+  for(let i=0;i<CSL;i++){const c=S.loop[i];if(c<0)continue;const p=cellPos(i);crate(p.x,p.y,c,12.5*(1+Math.max(0,S.pp[i])))}
+  const hide=[0,0];
+  for(const w of S.wh){const x=feedX(w.s,w.j);if(x<-8||x>428){hide[w.s]++;continue}crate(x,feedY(w.k||0),w.c,12.5)}
+  for(let s=0;s<2;s++)if(hide[s]){const x=s?392:28;ctx.fillStyle='#ffd23f';rr(ctx,x-24,RC.y-56,48,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.font='700 13px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+hide[s],x,RC.y-44.5)}
   drawSlots();
   for(const g of S.gar)drawGar(g);
   const sel=S.sel,hiOf=v=>sel&&((sel.t==='magnet'&&v.state==='dock'&&need(v)>0)||(sel.t!=='magnet'&&v.state==='park'));
@@ -561,7 +568,7 @@ function lose(){
   S.over=true;endSel();snd(160,.4,'sawtooth',.05);vib(120);
   const hasDock=cands('magnet').length>0,vipOk=!S.slots[0].v&&cands('vip').length>0,canUnl=S.unl<3;
   const lab=t=>save.inv[t]>0?`(${save.inv[t]} en stock)`:`(${PRICE[t]} jetons)`;
-  modal(`<h2>Quai saturé</h2><p>Le circuit est plein et aucune de ses caisses ne convient aux véhicules du quai. Utilisez un bonus ou recommencez cette partie.</p><div class="acts">`+
+  modal(`<h2>Quai saturé</h2><p>L’anneau est plein et aucune de ses caisses ne convient aux véhicules du quai. Utilisez un bonus ou recommencez cette partie.</p><div class="acts">`+
     (hasDock?`<button class="big alt" data-a="mg">Aimant ${lab('magnet')}</button>`:'')+
     (vipOk?`<button class="big alt" data-a="vp">Place VIP ${lab('vip')}</button>`:'')+
     (canUnl?`<button class="big alt" data-a="ul">Ouvrir une place (${SLOTP[S.unl]} jetons)</button>`:'')+
@@ -576,7 +583,7 @@ function settings(){
   modal(`<h2>Réglages</h2><label class="row"><span>Son</span><input type="checkbox" id="o-s"${save.sound?' checked':''}></label><label class="row"><span>Vibrations</span><input type="checkbox" id="o-v"${save.vib?' checked':''}></label>
   <details><summary>Comment jouer</summary><ul>
   <li>Touchez un véhicule : il avance tout droit dans le sens de sa flèche. La voie doit être libre jusqu’au bord du parking.</li>
-  <li>Les caisses tournent sans arrêt sur le circuit. Au passage de la sortie, une caisse monte dans un véhicule du quai de sa couleur. Plein, il part et libère sa place. Les places libérées sur le circuit sont remplies par l’entrepôt (compteur jaune).</li>
+  <li>Les caisses tournent sans arrêt sur l’anneau. Au passage de la sortie (en bas), elles montent dans les véhicules du quai de leur couleur. Plein, un véhicule part et libère sa place.</li><li>Deux files d’attente arrivent des bords gauche et droit : on n’en voit que le début (compteurs jaunes). Leurs caisses entrent dans l’anneau dès qu’une place s’y libère.</li>
   <li>Si le quai est complet, que le circuit est plein et qu’aucune caisse ne convient aux véhicules du quai, la partie est perdue.</li>
   <li>Aimant : attire les caisses de la couleur d’un véhicule du quai, depuis le circuit puis l’entrepôt, pour le remplir. Hélicoptère : sort n’importe quel véhicule, même bloqué. VIP : ouvre la place VIP pour un véhicule qui a la voie libre.</li>
   <li>Les places grises s’ouvrent avec des jetons, pour le niveau en cours. Chaque niveau réussi rapporte 100 jetons, puis 1 % de plus par niveau à partir du niveau 40 (101, 102, 103…), et un tour de roue gratuit. Un niveau sur 10 est un niveau difficile.</li></ul></details>
