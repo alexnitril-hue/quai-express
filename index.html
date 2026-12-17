@@ -525,11 +525,12 @@ function arp(fs){fs.forEach((f,i)=>setTimeout(()=>snd(f,.16,'triangle',.06),i*90
 function vib(ms){if(!save.vib)return;try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
 
 /* ---------- roue ---------- */
-const SEG=[{k:'magnet',l:'Aimant'},{k:50,l:'+50'},{k:0,l:'Vide'},{k:'heli',l:'Hélico'},{k:100,l:'+100'},{k:0,l:'Vide'},{k:'vip',l:'VIP'},{k:200,l:'+200'}];
-const SEGC=['#e8434b','#ffd23f','#d9dce3','#2f7de1','#34b56a','#d9dce3','#8e5bd8','#f58a1f'];
+/* 12 cases : 3 bonus, 3 gains, 4 vides, 2 pertes */
+const SEG=[{k:'magnet',l:'Aimant'},{k:0,l:'Vide'},{k:50,l:'+50'},{k:-50,l:'−50'},{k:'heli',l:'Hélico'},{k:0,l:'Vide'},{k:100,l:'+100'},{k:0,l:'Vide'},{k:'vip',l:'VIP'},{k:-100,l:'−100'},{k:200,l:'+200'},{k:0,l:'Vide'}];
+const SEGC=['#e8434b','#d9dce3','#ffd23f','#5b1d22','#2f7de1','#d9dce3','#34b56a','#d9dce3','#8e5bd8','#5b1d22','#f58a1f','#d9dce3'],SA=360/SEG.length;
 function wheelHTML(){
-  const p=SEG.map((s,i)=>{const a0=(i*45-90)*Math.PI/180,a1=((i+1)*45-90)*Math.PI/180,dark=SEGC[i]==='#ffd23f'||SEGC[i]==='#d9dce3';
-    return`<path d="M0 0L${(96*Math.cos(a0)).toFixed(2)} ${(96*Math.sin(a0)).toFixed(2)}A96 96 0 0 1 ${(96*Math.cos(a1)).toFixed(2)} ${(96*Math.sin(a1)).toFixed(2)}Z" fill="${SEGC[i]}" stroke="#22252c" stroke-width="2"/><text transform="rotate(${i*45+22.5}) translate(0 -62)" text-anchor="middle" dominant-baseline="middle" font-size="15" font-weight="700" fill="${dark?'#22252c':'#fff'}" font-family="Fredoka,sans-serif">${s.l}</text>`}).join('');
+  const p=SEG.map((s,i)=>{const a0=(i*SA-90)*Math.PI/180,a1=((i+1)*SA-90)*Math.PI/180,dark=SEGC[i]==='#ffd23f'||SEGC[i]==='#d9dce3';
+    return`<path d="M0 0L${(96*Math.cos(a0)).toFixed(2)} ${(96*Math.sin(a0)).toFixed(2)}A96 96 0 0 1 ${(96*Math.cos(a1)).toFixed(2)} ${(96*Math.sin(a1)).toFixed(2)}Z" fill="${SEGC[i]}" stroke="#22252c" stroke-width="2"/><text transform="rotate(${i*SA+SA/2-90}) translate(60 0)" text-anchor="middle" dominant-baseline="middle" font-size="14" font-weight="700" fill="${dark?'#22252c':'#fff'}" font-family="Fredoka,sans-serif">${s.l}</text>`}).join('');
   return`<div class="wheelbox"><div class="ptr"></div><svg id="wheel" viewBox="-100 -100 200 200" style="transform:rotate(${wrot}deg)"><circle r="99" fill="#22252c"/>${p}<circle r="15" fill="#fff" stroke="#22252c" stroke-width="3"/></svg></div><p class="res" id="wres"></p>`;
 }
 function spin(cost,done){
@@ -537,13 +538,14 @@ function spin(cost,done){
   if(cost&&save.tokens<cost){$('wres').textContent='Pas assez de jetons.';return}
   if(cost){save.tokens-=cost;persist()}
   spinning=true;M.querySelectorAll('button').forEach(b=>b.disabled=true);
-  const i=Math.random()*8|0;wrot+=1800+((360-(i*45+22.5))-(wrot%360)+720)%360;
+  const i=Math.random()*SEG.length|0;wrot+=1800+((360-(i*SA+SA/2))-(wrot%360)+720)%360;
   $('wheel').style.transform=`rotate(${wrot}deg)`;$('wres').textContent='…';
   const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
   for(let k=0;k<12&&!red;k++)setTimeout(()=>snd(1200,.02,'square',.03),k*k*22);
   setTimeout(()=>{
     const s=SEG[i];let m;
     if(typeof s.k==='number'&&s.k>0){save.tokens+=s.k;save.stats.earned+=s.k;m=`Gagné : ${s.k} jetons !`;arp([660,880,990])}
+    else if(typeof s.k==='number'&&s.k<0){const l=Math.min(save.tokens,-s.k);save.tokens-=l;m=`Perdu : ${l} jetons…`;snd(150,.35,'sawtooth',.05)}
     else if(s.k){save.inv[s.k]++;m=`Gagné : 1 ${NAMES[s.k]} !`;arp([660,880,990])}
     else{m='Case vide… pas de chance.';snd(200,.25,'sawtooth',.04)}
     persist();spinning=false;const r=$('wres');if(r)r.textContent=m;M.querySelectorAll('button').forEach(b=>b.disabled=false);if(done)done();
