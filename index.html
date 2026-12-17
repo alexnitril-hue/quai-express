@@ -41,7 +41,8 @@ footer{padding:6px 10px 14px;gap:10px}
 .bon:active{transform:translateY(3px);box-shadow:0 2px 0 #24479a}
 .bon.spd{background:#e8434b;box-shadow:0 5px 0 #9e2229}
 .bon.spd b{font-size:26px;line-height:1}
-.bon.spd[aria-pressed=true]{background:#34b56a;box-shadow:0 5px 0 #22834a}
+.bon.spd[data-v='3']{background:#34b56a;box-shadow:0 5px 0 #22834a}
+.bon.spd[data-v='5']{background:#f58a1f;box-shadow:0 5px 0 #b45f0c}
 .badge{position:absolute;top:-9px;right:-5px;min-width:26px;background:#e8434b;border:2px solid #fff;border-radius:999px;font-size:14px;font-style:normal;padding:1px 6px;line-height:1.2}
 .badge.price{background:var(--y);color:#3a2a00}
 #toast{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);background:#fff;color:#3846a6;padding:14px 18px;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.35);width:max-content;max-width:88%;text-align:center;font-size:18px;line-height:1.3;opacity:0;transition:opacity .25s;pointer-events:none}
@@ -90,7 +91,7 @@ details li{margin:6px 0}
   <button class="bon" id="b-magnet" aria-label="Aimant"><svg viewBox="0 0 48 48"><path d="M9 7h10v19a5 5 0 0 0 10 0V7h10v19a15 15 0 0 1-30 0z" fill="#e8434b" stroke="#8f1f25" stroke-width="2" stroke-linejoin="round"/><path d="M9 7h10v7H9zM29 7h10v7H29z" fill="#e9edf3" stroke="#8f1f25" stroke-width="2" stroke-linejoin="round"/></svg><span>Aimant</span><i class="badge" id="n-magnet"></i></button>
   <button class="bon" id="b-heli" aria-label="Hélicoptère"><svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="3.5" rx="1.75" fill="#ffd23f"/><rect x="22.3" y="10" width="3.4" height="8" fill="#ffd23f"/><path d="M31 25h12l-2 5H31z" fill="#f58a1f"/><ellipse cx="21" cy="27" rx="13" ry="9.5" fill="#f58a1f" stroke="#a85a0d" stroke-width="2"/><path d="M12 25a6 5 0 0 1 9-5v8h-9z" fill="#bfe6ff"/><path d="M12 40h20M16 39v-4M27 39v-4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg><span>Hélico</span><i class="badge" id="n-heli"></i></button>
   <button class="bon" id="b-vip" aria-label="Place VIP"><svg viewBox="0 0 48 48"><path d="M8 33 6 13l11 9 7-13 7 13 11-9-2 20z" fill="#ffd23f" stroke="#a87a00" stroke-width="2" stroke-linejoin="round"/><rect x="8" y="35" width="32" height="6" rx="2" fill="#ffd23f" stroke="#a87a00" stroke-width="2"/></svg><span>VIP</span><i class="badge" id="n-vip"></i></button>
-  <button class="bon spd" id="b-spd" aria-pressed="false" aria-label="Vitesse ×3"><b>×3</b><span>Vitesse</span></button>
+  <button class="bon spd" id="b-spd" data-v="1" aria-label="Vitesse ×1"><b>×1</b><span>Vitesse</span></button>
 </footer>
 <div class="modal" id="modal" hidden></div>
 
@@ -111,10 +112,11 @@ const D=[[0,-1],[1,0],[0,1],[-1,0]];
 const KEY='quaiexpress.v1';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
-const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,fast:false,tut:false,stats:{done:0,earned:0}};
+const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0}};
 let save=JSON.parse(JSON.stringify(DEF));
 function merge(s){if(s&&s.level>0){save=Object.assign({},save,s,{inv:Object.assign({},save.inv,s.inv),stats:s.stats||{done:s.level-1,earned:0}})}}
 try{merge(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
+if(save.fast&&save.speed===1)save.speed=3;delete save.fast;if(![1,3,5].includes(save.speed))save.speed=1;
 let S=null,sc=1,dpr=1,wrot=0,spinning=false,toastT=0;
 
 /* ---------- aléatoire déterministe ---------- */
@@ -359,7 +361,7 @@ function askUnlock(i){
 
 /* ---------- mise à jour ---------- */
 function update(dt){
-  const sp=save.fast?3:1;S.t+=dt;
+  const sp=save.speed;S.t+=dt;
   for(const v of S.veh){
     if(v.state==='wait'||v.state==='gone')continue;
     if(v.bump){v.bump.t+=dt;if(v.bump.t>.3)v.bump=null}
@@ -513,7 +515,7 @@ function ui(){
   const L=S?S.L:save.level;$('st-done').textContent=fmt(save.stats.done);$('st-earn').textContent=fmt(save.stats.earned);$('st-gain').textContent='+'+gain(L);
   $('lv').textContent=L;$('hard').hidden=!(S&&isHard(S.L));$('tok').textContent=save.tokens;
   for(const t of['magnet','heli','vip']){const b=$('n-'+t),n=save.inv[t];b.textContent=n>0?n:PRICE[t];b.className='badge'+(n>0?'':' price')}
-  $('b-spd').setAttribute('aria-pressed',save.fast?'true':'false');
+  const bs=$('b-spd');bs.dataset.v=save.speed;bs.firstChild.textContent='×'+save.speed;bs.setAttribute('aria-label','Vitesse ×'+save.speed);
 }
 function fmt(n){return n.toLocaleString('fr-FR')}
 function toast(m,ms){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms||2200)}
@@ -616,13 +618,13 @@ cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect();handleT
 $('b-magnet').onclick=()=>useBonus('magnet');
 $('b-heli').onclick=()=>useBonus('heli');
 $('b-vip').onclick=()=>useBonus('vip');
-$('b-spd').onclick=()=>{save.fast=!save.fast;persist()};
+$('b-spd').onclick=()=>{save.speed=save.speed===1?3:save.speed===3?5:1;persist();toast('Vitesse ×'+save.speed,900)};
 $('bcancel').onclick=endSel;
 $('gear').onclick=settings;
 $('wbtn').onclick=wheelModal;
 
 let last=performance.now();
-function frame(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;if(S){if(M.hidden)update(dt);draw()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;if(S){if(M.hidden){const n=save.speed>3?2:1;for(let i=0;i<n&&M.hidden;i++)update(dt/n)}draw()}requestAnimationFrame(frame)}
 function start(d){merge(d);fit();buildLevel(save.level);requestAnimationFrame(frame)}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>save);
