@@ -101,7 +101,7 @@ const HEAD={x:210};
 let H=830,COLS=9,ROWS=11,CELL=42,GX=21,GY=362;
 /* le parking s'agrandit avec les niveaux : 9×11, 10×12 (niv. 15), 11×13 (niv. 30), 12×14 (niv. 100) */
 function dims(L){const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=10+t;CELL=Math.min(412/COLS,(H-GY0-4)/ROWS);GX=(W-COLS*CELL)/2;GY=GY0+(H-GY0-4-ROWS*CELL)/2}
-const COLORS=['#e8434b','#2f7de1','#34b56a','#f5c518','#8e5bd8','#f58a1f','#ec5fa6','#23c4d8','#9a6a43','#f4f4f4','#9ccc2c'];
+const COLORS=['#e01b24','#1a62e0','#119944','#ffc400','#7d2ee0','#ff6a00','#ee1f8a','#00aed1','#7f4a1e','#f6f6f6','#7cc400'];
 const CN=['rouge','bleue','verte','jaune','violette','orange','rose','cyan','marron','blanche','citron'];
 /* capacités multiples de 4 : chaque véhicule reçoit des colonnes entières de 4 caisses, aucune colonne incomplète */
 const CAP={2:4,3:8,4:12};
@@ -265,12 +265,13 @@ const PP=[],PC=[0];
  for(let k=1;k<=28;k++){const a=1.5*Math.PI+Math.PI*k/28;PP.push([Rx+RR*Math.cos(a),RC.y+RR*Math.sin(a)])}
  PP.push([RC.x,RC.y+RR]);
  for(let i=1;i<PP.length;i++)PC.push(PC[i-1]+Math.hypot(PP[i][0]-PP[i-1][0],PP[i][1]-PP[i-1][1]))}
-const PLEN=PC[PC.length-1],NC=Math.floor(PLEN/SPC),CSL=NC*4,
+/* CSP : écart réel entre colonnes, réparti sur tout le tour pour ne laisser aucun trou */
+const PLEN=PC[PC.length-1],NC=Math.floor(PLEN/SPC),CSP=PLEN/NC,CSL=NC*4,
       ENT=[RS/2+Math.PI*RR/2,RS/2+Math.PI*RR+RS+Math.PI*RR/2],TRACK=new Path2D();
 PP.forEach((p,i)=>i?TRACK.lineTo(p[0],p[1]):TRACK.moveTo(p[0],p[1]));TRACK.closePath();
 function posAt(d){d=((d%PLEN)+PLEN)%PLEN;let lo=1,hi=PC.length-1;while(lo<hi){const m=(lo+hi)>>1;if(PC[m]<d)lo=m+1;else hi=m}const i=lo,s=PC[i]-PC[i-1],t=s?(d-PC[i-1])/s:0;return{x:PP[i-1][0]+(PP[i][0]-PP[i-1][0])*t,y:PP[i-1][1]+(PP[i][1]-PP[i-1][1])*t}}
 /* position d'une case de l'anneau : colonne i/4, rang i%4 (de l'intérieur vers l'extérieur) */
-function cellPos(i){const d=(Math.floor(i/4)*SPC+S.off)%PLEN,p=posAt(d),a=posAt(d-1),b=posAt(d+1),tx=b.x-a.x,ty=b.y-a.y,l=Math.hypot(tx,ty)||1,o=(i%4-1.5)*SPC;return{x:p.x+ty/l*o,y:p.y-tx/l*o,k:1-arcW(d)*(1-Math.min(1,(SPC*(RR+o)/RR-1.5)/CS))}}
+function cellPos(i){const d=(Math.floor(i/4)*CSP+S.off)%PLEN,p=posAt(d),a=posAt(d-1),b=posAt(d+1),tx=b.x-a.x,ty=b.y-a.y,l=Math.hypot(tx,ty)||1,o=(i%4-1.5)*SPC;return{x:p.x+ty/l*o,y:p.y-tx/l*o,k:1-arcW(d)*(1-Math.min(1,(CSP*(RR+o)/RR-1.5)/CS))}}
 /* 1 dans les virages, 0 dans les lignes droites (avec une transition) : les rangs intérieurs y sont plus serrés, leurs caisses rapetissent un peu */
 const A1=RS/2,A2=RS/2+Math.PI*RR,A3=A2+RS,A4=A3+Math.PI*RR;
 function arcW(d){const r=v=>Math.max(0,Math.min(1,v/12+.5));return Math.min(r(d-A1),r(A2-d))+Math.min(r(d-A3),r(A4-d))}
@@ -433,7 +434,7 @@ function update(dt){
   /* rotation continue de l'anneau : sortie au point 0 (bas, centre), entrées à gauche et à droite */
   const st=60*dt*sp,o0=S.off;S.off=(S.off+st)%PLEN;
   for(let c=0;c<NC;c++){
-    const a=(c*SPC+o0)%PLEN,b=a+st;
+    const a=(c*CSP+o0)%PLEN,b=a+st;
     if(b>=PLEN){for(let k=0;k<4;k++){const i=c*4+k,col=S.loop[i];if(col<0)continue;const v=match(col);if(v){const p=cellPos(i);fly(p.x,p.y,v,col,.3);S.loop[i]=-1;v.inc++}}refill(c)}
   }
   for(let i=0;i<CSL;i++){if(S.pp[i]>0)S.pp[i]-=dt;if(S.it[i]>=0){S.it[i]+=dt*sp/.45;if(S.it[i]>=1)S.it[i]=-1}}
@@ -452,9 +453,9 @@ function rr(c,x,y,w,h,r){c.beginPath();r=Math.min(r,w/2,h/2);c.moveTo(x+r,y);c.a
 function crate(x,y,c,s){s=s||12;const h=s/2,col=COLORS[c],t=s*.62;
   /* caisse en 3D : ombre, face avant plus sombre, dessus plus clair, reflet */
   ctx.fillStyle='rgba(0,0,0,.2)';rr(ctx,x-h+1,y-h+2.5,s,s,3);ctx.fill();
-  ctx.fillStyle=SH(col,-.32);rr(ctx,x-h,y-h,s,s,3);ctx.fill();
-  ctx.fillStyle=SH(col,.08);rr(ctx,x-h,y-h,s,t,3);ctx.fill();
-  ctx.fillStyle='rgba(255,255,255,.38)';rr(ctx,x-h+2,y-h+1.4,s-4,t*.32,2);ctx.fill();
+  ctx.fillStyle=SH(col,-.35);rr(ctx,x-h,y-h,s,s,3);ctx.fill();
+  ctx.fillStyle=col;rr(ctx,x-h,y-h,s,t,3);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.24)';rr(ctx,x-h+2,y-h+1.4,s-4,t*.28,2);ctx.fill();
   ctx.fillStyle=SH(col,-.5);ctx.fillRect(x-h+1.5,y-h+t,s-3,1);ctx.fillRect(x-.5,y-h+t+1,1,s-t-2);
 }
 function drawBg(){
