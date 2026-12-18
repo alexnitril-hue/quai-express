@@ -101,7 +101,7 @@ const HEAD={x:210};
 let H=830,COLS=9,ROWS=11,CELL=42,GX=21,GY=362;
 /* le parking s'agrandit avec les niveaux : 9×11, 10×12 (niv. 15), 11×13 (niv. 30), 12×14 (niv. 100) */
 function dims(L){const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=10+t;CELL=Math.min(412/COLS,(H-GY0-4)/ROWS);GX=(W-COLS*CELL)/2;GY=GY0+(H-GY0-4-ROWS*CELL)/2}
-const COLORS=['#e01b24','#1a62e0','#119944','#ffc400','#7d2ee0','#ff6a00','#ee1f8a','#00aed1','#7f4a1e','#f6f6f6','#7cc400'];
+const COLORS=['#e01b24','#1a62e0','#119944','#ffc400','#7d2ee0','#ff6a00','#ff5ccf','#00aed1','#7f4a1e','#f6f6f6','#7cc400'];
 const CN=['rouge','bleue','verte','jaune','violette','orange','rose','cyan','marron','blanche','citron'];
 /* capacités multiples de 4 : chaque véhicule reçoit des colonnes entières de 4 caisses, aucune colonne incomplète */
 /* petit = 1 rangée (4), moyen = 3 rangées (12), grand = 5 rangées (20), très grand = 8 rangées (32) */
@@ -128,7 +128,7 @@ const footR=(cx,cy,a,len,dg)=>dg?rect(cx,cy,a,vhl(len)+VM,VHW+VM):rect(cx,cy,a,l
 const corrR=(cx,cy,a)=>rect(cx+Math.sin(a)*CORR,cy-Math.cos(a)*CORR,a,CORR,VHW);
 const KEY='quaiexpress.v1';
 /* numéro de version affiché dans les réglages (même numéro que le cache hors ligne) */
-const VER='20';
+const VER='21';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
 const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0}};
