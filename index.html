@@ -6,41 +6,41 @@
 <title>Quai Express</title>
 <meta name="claude:search" content="Quai Express est un jeu de réflexion pour smartphone : des caisses colorées tournent sur un anneau alimenté par deux files d’attente et il faut envoyer au quai de chargement les camions de la bonne couleur, coincés dans un parking encombré. Chaque véhicule sort tout droit dans le sens de sa flèche ; aimant, hélicoptère, place VIP et roue de la chance aident à finir les niveaux. Jeu de type parking jam et tri de couleurs, vue de dessus en 2D.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#23252b">
+<meta name="theme-color" content="#c9cdd6">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preload" href="fredoka.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Fredoka;font-style:normal;font-weight:300 700;font-display:swap;src:url(fredoka.woff2) format('woff2')}
-:root{--bg:#23252b;--ink:#fff;--y:#ffd23f;--blue:#3d6fd8}
+:root{--bg:#c9cdd6;--ink:#2a2d36;--y:#ffd23f;--blue:#3d6fd8}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.3 Fredoka,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--y);outline-offset:2px}
 header,footer{display:flex;align-items:center;gap:6px;width:100%;max-width:520px;margin:0 auto;padding:4px 8px}
-.ico{width:36px;height:36px;border:0;border-radius:11px;background:#f58a1f;box-shadow:0 3px 0 #b35e0c;display:grid;place-items:center;padding:0}
-.ico svg{width:22px;height:22px}
+.ico{width:32px;height:32px;border:0;border-radius:10px;background:#f58a1f;box-shadow:0 3px 0 #b35e0c;display:grid;place-items:center;padding:0}
+.ico svg{width:20px;height:20px}
 #wbtn{background:#fff;box-shadow:0 3px 0 #b9bcc5}
-.lv{flex:1;text-align:center;font-size:17px}
-.lv b{font-size:21px}
-.lv small{display:inline-block;background:#e8434b;border-radius:999px;padding:0 7px;font-size:12px;vertical-align:3px}
+.lv{flex:1;text-align:center;font-size:16px}
+.lv b{font-size:19px}
+.lv small{display:inline-block;background:#e8434b;border-radius:999px;padding:0 7px;font-size:12px;vertical-align:3px;color:#fff}
 .lv small[hidden]{display:none}
-.coins{display:flex;align-items:center;gap:5px;background:#15161a;border-radius:999px;padding:4px 10px 4px 4px;font-size:16px}
-.coin{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffd23f 45%,#d9a400);border:2px solid #a87a00;display:inline-block}
+.coins{display:flex;align-items:center;gap:5px;background:#15161a;border-radius:999px;padding:3px 9px 3px 3px;font-size:15px;color:#fff}
+.coin{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffd23f 45%,#d9a400);border:2px solid #a87a00;display:inline-block}
 
-.stats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;max-width:520px;margin:0 auto;padding:0 10px 3px;font-size:11.5px;line-height:1.2;color:#c9ccd4;font-weight:500}
-.stats b{color:#ffd23f;font-weight:700}
+.stats{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;width:100%;max-width:520px;margin:0 auto;padding:0 10px 3px;font-size:11px;line-height:1.2;color:#4b505c;font-weight:500}
+.stats b{color:#b06a00;font-weight:700}
 main{flex:1;position:relative;display:flex;justify-content:center;align-items:center;overflow:hidden}
 canvas{display:block;touch-action:none}
-footer{padding:5px 8px 9px;gap:8px;justify-content:center}
-.bon{flex:1;max-width:86px;position:relative;height:46px;border:0;border-radius:13px;background:var(--blue);box-shadow:0 4px 0 #24479a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px}
-.bon svg{width:23px;height:23px}
-.bon span{font-size:11px;line-height:1.1}
+footer{padding:4px 8px 8px;gap:8px;justify-content:center}
+.bon{flex:1;max-width:76px;position:relative;height:42px;border:0;border-radius:12px;color:#fff;background:var(--blue);box-shadow:0 4px 0 #24479a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px}
+.bon svg{width:21px;height:21px}
+.bon span{font-size:10.5px;line-height:1.1}
 .bon:active{transform:translateY(3px);box-shadow:0 2px 0 #24479a}
 .bon.spd{background:#e8434b;box-shadow:0 4px 0 #9e2229}
-.bon.spd b{font-size:19px;line-height:1.1}
+.bon.spd b{font-size:17px;line-height:1.1}
 .bon.spd[data-v='3']{background:#34b56a;box-shadow:0 5px 0 #22834a}
 .bon.spd[data-v='5']{background:#f58a1f;box-shadow:0 5px 0 #b45f0c}
 .badge{position:absolute;top:-7px;right:-4px;min-width:21px;background:#e8434b;border:2px solid #fff;border-radius:999px;font-size:11.5px;font-style:normal;padding:0 4px;line-height:1.3}
@@ -101,7 +101,7 @@ const W=420,ROAD_Y=347,DOCK_Y=294,SLW=50,SLX=10,SP=15,DOCKL=68;
 const HEAD={x:210,y:232};
 let H=830,COLS=9,ROWS=11,CELL=42,GX=21,GY=362;
 /* le parking s'agrandit avec les niveaux : 9×11, 10×12 (niv. 15), 11×13 (niv. 30), 12×14 (niv. 100) */
-function dims(L){const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=11+t;CELL=Math.min(378/COLS,(H-368)/ROWS);GX=(W-COLS*CELL)/2;GY=362+(H-368-ROWS*CELL)/2}
+function dims(L){const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=10+t;CELL=Math.min(378/COLS,(H-368)/ROWS);GX=(W-COLS*CELL)/2;GY=362+(H-368-ROWS*CELL)/2}
 const COLORS=['#e8434b','#2f7de1','#34b56a','#f5c518','#8e5bd8','#f58a1f','#ec5fa6','#23c4d8','#9a6a43','#f4f4f4','#9ccc2c'];
 const CN=['rouge','bleue','verte','jaune','violette','orange','rose','cyan','marron','blanche','citron'];
 const CAP={2:4,3:6,4:10};
@@ -113,7 +113,8 @@ const D=[[0,-1],[1,0],[0,1],[-1,0],[1,-1],[1,1],[-1,1],[-1,-1]],DG=Math.SQRT2,DI
 const ANG=d=>d<4?d*Math.PI/2:(d-4)*Math.PI/2+Math.PI/4;
 /* coin partagé par deux cases en biais : deux véhicules en biais ne peuvent pas se croiser */
 const corner=(x,y,d)=>(y+(D[d][1]>0?1:0))*(COLS+1)+x+(D[d][0]>0?1:0);
-const pL=v=>v.dir>3?(v.len-1)*CELL*DG+CELL-10:v.len*CELL-8,pW=v=>v.dir>3?CELL*.52:CELL-10;
+/* longueur et largeur dessinées au parking : plus courts et plus larges que les cases occupées */
+const pL=v=>v.dir>3?((v.len-1)*DG*.84+.56)*CELL:(v.len-.42)*CELL,pW=v=>v.dir>3?CELL*.62:CELL-6;
 const KEY='quaiexpress.v1';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
@@ -154,6 +155,8 @@ function genParking(R,P){
   /* voie de sortie : cases, et pour un véhicule en biais les coins traversés (codés KO+n°) */
   const ray=(x,y,d)=>{const r=[];for(;;){const nx=x+D[d][0],ny=y+D[d][1];if(!ins(nx,ny))return r;if(d>3)r.push(KO+corner(x,y,d));r.push(id(nx,ny));x=nx;y=ny}};
   const free=c=>c>=KO?cor[c-KO]===-1:occ[c]===-1;
+  /* cases d'épaule : de part et d'autre de chaque liaison en biais, laissées vides pour que le véhicule ait sa largeur */
+  const sh=new Uint8Array(COLS*ROWS);
   let n=0,gl=P.gar,fails=0,nv=0,nd=0;
   while(n<P.nVeh&&fails<15){
     if(gl>0&&n>=3&&R()<.5){
@@ -162,7 +165,7 @@ function genParking(R,P){
         const d=R()*4|0,x=R()*COLS|0,y=R()*ROWS|0,x1=x+D[d][0],y1=y+D[d][1],x2=x1+D[d][0],y2=y1+D[d][1];
         if(!ins(x2,y2))continue;
         const cs=[id(x,y),id(x1,y1),id(x2,y2)];
-        if(cs.some(c=>occ[c]!==-1))continue;
+        if(cs.some(c=>occ[c]!==-1||sh[c]))continue;
         const r=ray(x2,y2,d);
         if(r.some(c=>occ[c]!==-1))continue;
         if(placed.some(it=>it.rs.has(cs[0])))continue;
@@ -173,17 +176,19 @@ function genParking(R,P){
     let best=null,bs=-1;
     for(let k=0;k<120;k++){
       /* au plus 30 % de véhicules en biais */
-      const dg=(nd+1)<=DIAG*(nv+1)&&R()<.45,len=pick(P.sizes,R),d=dg?4+(R()*4|0):R()*4|0,hx=R()*COLS|0,hy=R()*ROWS|0,cs=[],ks=[];let ok=true;
-      for(let i=0;i<len;i++){const x=hx-D[d][0]*i,y=hy-D[d][1]*i;if(!ins(x,y)||occ[id(x,y)]!==-1){ok=false;break}cs.push(id(x,y));if(dg&&i){const k=corner(x,y,d);if(cor[k]!==-1){ok=false;break}ks.push(KO+k)}}
+      const dg=(nd+1)<=DIAG*(nv+1)&&R()<.65,len=pick(P.sizes,R),d=dg?4+(R()*4|0):R()*4|0,hx=R()*COLS|0,hy=R()*ROWS|0,cs=[],ks=[];let ok=true;
+      const ss=[];
+      for(let i=0;i<len;i++){const x=hx-D[d][0]*i,y=hy-D[d][1]*i;if(!ins(x,y)||occ[id(x,y)]!==-1||sh[id(x,y)]){ok=false;break}cs.push(id(x,y));if(dg&&i){const k=corner(x,y,d);if(cor[k]!==-1){ok=false;break}ks.push(KO+k);
+        const px=x+D[d][0],py=y+D[d][1];for(const [a,b] of [[px,y],[x,py]]){if(occ[id(a,b)]!==-1){ok=false;break}ss.push(id(a,b))}if(!ok)break}}
       if(!ok)continue;
       const r=ray(hx,hy,d);
       if(!r.every(free))continue;
       let s=0;for(const it of placed)if(cs.some(c=>it.rs.has(c))||ks.some(c=>it.rs.has(c)))s++;
       s=s*P.bias*2+R()*1.2;
-      if(s>bs){bs=s;best={len,dir:d,head:[hx,hy],cs,ks,rs:new Set(r)}}
+      if(s>bs){bs=s;best={len,dir:d,head:[hx,hy],cs,ks,ss,rs:new Set(r)}}
     }
     if(!best){fails++;continue}
-    fails=0;placed.push(best);best.cs.forEach(c=>occ[c]=placed.length-1);best.ks.forEach(c=>cor[c-KO]=placed.length-1);n++;nv++;if(best.dir>3)nd++;
+    fails=0;placed.push(best);best.cs.forEach(c=>occ[c]=placed.length-1);best.ks.forEach(c=>cor[c-KO]=placed.length-1);best.ss.forEach(c=>sh[c]=1);n++;nv++;if(best.dir>3)nd++;
   }
   return placed;
 }
@@ -208,7 +213,7 @@ function solvable(order,q,slots){
     return false;
   }
 }
-function mkVeh(id,len,dir,head){return{id,len,cap:CAP[len],dir,head,color:0,state:'park',load:0,inc:0,myst:false,rev:false,x:0,y:0,a:ANG(dir),ta:ANG(dir),Ld:dir>3?(len-1)*CELL*DG+CELL-10:len*CELL-8,Wd:dir>3?CELL*.52:CELL-10,path:null,pi:0,slot:-1,shake:0,pop:0,bump:null,dockT:0,wait:0}}
+function mkVeh(id,len,dir,head){return{id,len,cap:CAP[len],dir,head,color:0,state:'park',load:0,inc:0,myst:false,rev:false,x:0,y:0,a:ANG(dir),ta:ANG(dir),Ld:dir>3?((len-1)*DG*.84+.56)*CELL:(len-.42)*CELL,Wd:dir>3?CELL*.62:CELL-6,path:null,pi:0,slot:-1,shake:0,pop:0,bump:null,dockT:0,wait:0}}
 function gen(L){
   const P=params(L);let last=null,best=null,bs=-1,found=0;
   for(let at=0;at<40&&found<P.picks;at++){
@@ -234,7 +239,7 @@ function gen(L){
 /* ---------- circuit ---------- */
 /* anneau ovale épais de 3 rangs de caisses qui tourne sans arrêt (sens horaire), sortie en bas au centre.
    Deux files d'attente arrivent des bords gauche et droit de l'écran : on n'en voit que le début. */
-const RC={x:210,y:122},RR=80,RS=100,SPC=14,FILL=.6;
+const RC={x:210,y:122},RR=80,RS=100,SPC=17,CS=15.5,FILL=.6;
 const PP=[],PC=[0];
 {const L=RC.x-RS/2,Rx=RC.x+RS/2;
  PP.push([RC.x,RC.y+RR],[L,RC.y+RR]);
@@ -248,9 +253,9 @@ const PLEN=PC[PC.length-1],NC=Math.floor(PLEN/SPC),CSL=NC*3,
 PP.forEach((p,i)=>i?TRACK.lineTo(p[0],p[1]):TRACK.moveTo(p[0],p[1]));TRACK.closePath();
 function posAt(d){d=((d%PLEN)+PLEN)%PLEN;let lo=1,hi=PC.length-1;while(lo<hi){const m=(lo+hi)>>1;if(PC[m]<d)lo=m+1;else hi=m}const i=lo,s=PC[i]-PC[i-1],t=s?(d-PC[i-1])/s:0;return{x:PP[i-1][0]+(PP[i][0]-PP[i-1][0])*t,y:PP[i-1][1]+(PP[i][1]-PP[i-1][1])*t}}
 /* position d'une case de l'anneau : colonne i/3, rang i%3 (intérieur, milieu, extérieur) */
-function cellPos(i){const d=(Math.floor(i/3)*SPC+S.off)%PLEN,p=posAt(d),a=posAt(d-1),b=posAt(d+1),tx=b.x-a.x,ty=b.y-a.y,l=Math.hypot(tx,ty)||1,o=(i%3-1)*14;return{x:p.x+ty/l*o,y:p.y-tx/l*o}}
+function cellPos(i){const d=(Math.floor(i/3)*SPC+S.off)%PLEN,p=posAt(d),a=posAt(d-1),b=posAt(d+1),tx=b.x-a.x,ty=b.y-a.y,l=Math.hypot(tx,ty)||1,o=(i%3-1)*SPC;return{x:p.x+ty/l*o,y:p.y-tx/l*o}}
 /* files d'attente : côté 0 = gauche, 1 = droite ; rang r -> colonne r/3 depuis l'anneau */
-const feedX=(s,j)=>s?372+j*14:48-j*14,feedY=k=>RC.y+(k-1)*14;
+const feedX=(s,j)=>s?375+j*SPC:45-j*SPC,feedY=k=>RC.y+(k-1)*SPC;
 function crossed(a,b,X){return(a<X&&b>=X)||(a<X+PLEN&&b>=X+PLEN)}
 
 /* ---------- niveau ---------- */
@@ -386,9 +391,9 @@ function update(dt){
     if(v.state==='full'){v.wait-=dt*sp;if(v.wait<=0)startLeave(v)}
     let da=v.ta-v.a;da=Math.atan2(Math.sin(da),Math.cos(da));v.a+=da*Math.min(1,dt*12*sp);
     const pk=v.state==='park'||(v.state==='go'&&v.pi<v.path.length-1),dg=v.dir>3&&(v.state==='park'||(v.state==='go'&&v.pi===0));
-    const tl=pk?(dg?pL(v):v.len*CELL-8):DOCKL;
+    const tl=pk?(dg?pL(v):(v.len-.42)*CELL):DOCKL;
     v.Ld+=(tl-v.Ld)*Math.min(1,dt*7*sp);
-    const tw=tl===DOCKL?32:dg?pW(v):CELL-10;v.Wd+=(tw-v.Wd)*Math.min(1,dt*7*sp);
+    const tw=tl===DOCKL?32:dg?pW(v):CELL-6;v.Wd+=(tw-v.Wd)*Math.min(1,dt*7*sp);
   }
   const o=grid();
   for(const g of S.gar){
@@ -420,26 +425,26 @@ function rr(c,x,y,w,h,r){c.beginPath();r=Math.min(r,w/2,h/2);c.moveTo(x+r,y);c.a
 function crate(x,y,c,s){s=s||12;const h=s/2,col=COLORS[c];ctx.fillStyle=SH(col,-.35);rr(ctx,x-h,y-h+1.5,s,s,2.5);ctx.fill();ctx.fillStyle=col;rr(ctx,x-h,y-h,s,s-1.5,2.5);ctx.fill();ctx.fillStyle='rgba(255,255,255,.4)';ctx.fillRect(x-1,y-h+.5,2,s-2.5)}
 function drawBg(){
   const c=bctx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,bg.width,bg.height);c.setTransform(sc*dpr,0,0,sc*dpr,0,0);
-  c.fillStyle='#4b505c';c.fillRect(0,0,W,252);
-  c.strokeStyle='#555b68';c.lineWidth=1;
+  c.fillStyle='#c3c7d1';c.fillRect(0,0,W,252);
+  c.strokeStyle='#b7bbc6';c.lineWidth=1;
   for(let x=0;x<=W;x+=42){c.beginPath();c.moveTo(x,0);c.lineTo(x,252);c.stroke()}
   for(let y=0;y<=252;y+=42){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}
   c.lineJoin=c.lineCap='round';
-  c.strokeStyle='#8d93a3';c.lineWidth=60;c.stroke(TRACK);
-  c.fillStyle='#8d93a3';c.fillRect(-10,RC.y-29,80,58);c.fillRect(350,RC.y-29,80,58);
-  c.fillStyle='#22242a';c.fillRect(-10,RC.y-25,80,50);c.fillRect(350,RC.y-25,80,50);
-  c.fillStyle='#8d93a3';c.fillRect(RC.x-18,RC.y+RR,36,246-RC.y-RR);
-  c.strokeStyle='#22242a';c.lineWidth=50;c.stroke(TRACK);
-  c.fillStyle='#22242a';c.fillRect(RC.x-14,RC.y+RR,28,248-RC.y-RR);
-  c.fillStyle='#a9a49a';c.fillRect(0,252,W,86);
+  c.strokeStyle='#f3f4f7';c.lineWidth=68;c.stroke(TRACK);
+  c.fillStyle='#f3f4f7';c.fillRect(-10,RC.y-34,80,68);c.fillRect(350,RC.y-34,80,68);
+  c.fillStyle='#868c9b';c.fillRect(-10,RC.y-29,80,58);c.fillRect(350,RC.y-29,80,58);
+  c.fillStyle='#f3f4f7';c.fillRect(RC.x-20,RC.y+RR,40,246-RC.y-RR);
+  c.strokeStyle='#868c9b';c.lineWidth=58;c.stroke(TRACK);
+  c.fillStyle='#868c9b';c.fillRect(RC.x-15,RC.y+RR,30,248-RC.y-RR);
+  c.fillStyle='#b4b9c4';c.fillRect(0,252,W,86);
   for(let x=-10;x<W;x+=16){c.fillStyle='#ffd23f';c.beginPath();c.moveTo(x,248);c.lineTo(x+8,248);c.lineTo(x+14,256);c.lineTo(x+6,256);c.fill()}
   c.fillStyle='#1a1c21';for(let x=-2;x<W;x+=16){c.beginPath();c.moveTo(x,248);c.lineTo(x+8,248);c.lineTo(x+14,256);c.lineTo(x+6,256);c.fill()}
   c.fillStyle='#ffd23f';rr(c,HEAD.x-16,243,32,7,3);c.fill();c.beginPath();c.moveTo(HEAD.x-7,246);c.lineTo(HEAD.x+7,246);c.lineTo(HEAD.x,252);c.fill();
-  c.fillStyle='#2b2d33';c.fillRect(0,336,W,22);
+  c.fillStyle='#8f95a3';c.fillRect(0,336,W,22);
   c.strokeStyle='#ffd23f';c.lineWidth=2;c.setLineDash([12,10]);c.beginPath();c.moveTo(0,ROAD_Y);c.lineTo(W,ROAD_Y);c.stroke();c.setLineDash([]);
-  c.fillStyle='#2f3238';c.fillRect(0,358,W,H-358);
-  c.fillStyle='#3b3e47';rr(c,GX-6,GY-6,COLS*CELL+12,ROWS*CELL+12,14);c.fill();
-  c.fillStyle='#50545e';
+  c.fillStyle='#d3d6de';c.fillRect(0,358,W,H-358);
+  c.fillStyle='#c4c8d2';rr(c,GX-6,GY-6,COLS*CELL+12,ROWS*CELL+12,14);c.fill();
+  c.fillStyle='#aeb3bf';
   for(let y=0;y<=ROWS;y++)for(let x=0;x<=COLS;x++){c.fillRect(GX+x*CELL-1.5,GY+y*CELL-1.5,3,3)}
 }
 function drawSlots(){
@@ -456,7 +461,7 @@ function drawSlots(){
       ctx.strokeStyle='#ffd23f';ctx.lineWidth=2.5;if(!s.open)ctx.setLineDash([5,4]);rr(ctx,x+1.5,y+1.5,w-3,h-3,7);ctx.stroke();ctx.setLineDash([]);
       if(!s.v){ctx.fillStyle='#ffd23f';ctx.font='700 15px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('VIP',cx,y+h/2)}
     }else{
-      ctx.fillStyle='#8b867c';rr(ctx,x,y,w,h,8);ctx.fill();
+      ctx.fillStyle='#9aa0ad';rr(ctx,x,y,w,h,8);ctx.fill();
       ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=2;ctx.setLineDash([6,5]);rr(ctx,x+4,y+4,w-8,h-8,5);ctx.stroke();ctx.setLineDash([]);
     }
   }
@@ -503,10 +508,10 @@ function drawVeh(v,hi){
 function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bg,0,0);
   ctx.setTransform(sc*dpr,0,0,sc*dpr,0,0);
-  for(let i=0;i<CSL;i++){const c=S.loop[i];if(c<0)continue;const p=cellPos(i);crate(p.x,p.y,c,12.5*(1+Math.max(0,S.pp[i])))}
+  for(let i=0;i<CSL;i++){const c=S.loop[i];if(c<0)continue;const p=cellPos(i);crate(p.x,p.y,c,CS*(1+Math.max(0,S.pp[i])))}
   const hide=[0,0];
-  for(const w of S.wh){const x=feedX(w.s,w.j);if(x<-8||x>428){hide[w.s]++;continue}crate(x,feedY(w.k||0),w.c,12.5)}
-  for(let s=0;s<2;s++)if(hide[s]){const x=s?392:28;ctx.fillStyle='#ffd23f';rr(ctx,x-24,RC.y-56,48,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.font='700 13px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+hide[s],x,RC.y-44.5)}
+  for(const w of S.wh){const x=feedX(w.s,w.j);if(x<-9||x>429){hide[w.s]++;continue}crate(x,feedY(w.k||0),w.c,CS)}
+  for(let s=0;s<2;s++)if(hide[s]){const x=s?392:28;ctx.fillStyle='#ffd23f';rr(ctx,x-24,RC.y-62,48,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.font='700 13px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+hide[s],x,RC.y-50.5)}
   drawSlots();
   for(const g of S.gar)drawGar(g);
   const sel=S.sel,hiOf=v=>sel&&((sel.t==='magnet'&&v.state==='dock'&&need(v)>0)||(sel.t!=='magnet'&&v.state==='park'));
@@ -514,7 +519,7 @@ function draw(){
   for(const v of S.veh)if(v.state==='park')drawVeh(v,hiOf(v)&&(!o||!blocker(v,o)));
   for(const v of S.veh)if(v.state==='dock'||v.state==='full')drawVeh(v,hiOf(v));
   for(const v of S.veh)if(v.state==='go'||v.state==='leave'||v.state==='heli')drawVeh(v,false);
-  for(const f of S.fly){const tx=slotX(f.v.slot),ty=DOCK_Y,t=Math.min(1,f.t);crate(f.x0+(tx-f.x0)*t,f.y0+(ty-f.y0)*t-Math.sin(Math.PI*t)*28,f.c,12-3*t)}
+  for(const f of S.fly){const tx=slotX(f.v.slot),ty=DOCK_Y,t=Math.min(1,f.t);crate(f.x0+(tx-f.x0)*t,f.y0+(ty-f.y0)*t-Math.sin(Math.PI*t)*28,f.c,CS-4*t)}
 }
 
 /* ---------- interface ---------- */
@@ -522,7 +527,7 @@ function fit(){
   const r=stage.getBoundingClientRect();if(!r.width||!r.height)return;
   /* plateau en pleine largeur : la hauteur logique suit la forme de l'écran (entre 720 et 830) */
   const nh=Math.round(Math.min(830,Math.max(720,W*r.height/r.width)));
-  if(nh!==H){H=nh;if(S){dims(S.L);for(const v of S.veh)if(v.state==='park'||v.state==='wait'){parkPos(v);v.Ld=v.dir>3?pL(v):v.len*CELL-8;v.Wd=pW(v)}}}
+  if(nh!==H){H=nh;if(S){dims(S.L);for(const v of S.veh)if(v.state==='park'||v.state==='wait'){parkPos(v);v.Ld=pL(v);v.Wd=pW(v)}}}
   sc=Math.min(r.width/W,r.height/H);dpr=Math.min(window.devicePixelRatio||1,2.5);
   cv.style.width=W*sc+'px';cv.style.height=H*sc+'px';
   cv.width=bg.width=Math.round(W*sc*dpr);cv.height=bg.height=Math.round(H*sc*dpr);drawBg();
