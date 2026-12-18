@@ -103,7 +103,8 @@ let H=830,COLS=9,ROWS=11,CELL=42,GX=21,GY=362;
 function dims(L){const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=10+t;CELL=Math.min(412/COLS,(H-GY0-4)/ROWS);GX=(W-COLS*CELL)/2;GY=GY0+(H-GY0-4-ROWS*CELL)/2}
 const COLORS=['#e8434b','#2f7de1','#34b56a','#f5c518','#8e5bd8','#f58a1f','#ec5fa6','#23c4d8','#9a6a43','#f4f4f4','#9ccc2c'];
 const CN=['rouge','bleue','verte','jaune','violette','orange','rose','cyan','marron','blanche','citron'];
-const CAP={2:4,3:6,4:10};
+/* capacités multiples de 4 : chaque véhicule reçoit des colonnes entières de 4 caisses, aucune colonne incomplète */
+const CAP={2:4,3:8,4:12};
 const PRICE={magnet:150,vip:200,heli:250};
 const NAMES={magnet:'Aimant',vip:'Place VIP',heli:'Hélicoptère'};
 const SLOTP=[100,150,200];
