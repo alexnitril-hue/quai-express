@@ -116,6 +116,8 @@ const corner=(x,y,d)=>(y+(D[d][1]>0?1:0))*(COLS+1)+x+(D[d][0]>0?1:0);
 /* longueur et largeur dessinées au parking : plus courts et plus larges que les cases occupées */
 const pL=v=>v.dir>3?((v.len-1)*DG*.84+.56)*CELL:(v.len-.42)*CELL,pW=v=>v.dir>3?CELL*.62:CELL-6;
 const KEY='quaiexpress.v1';
+/* numéro de version affiché dans les réglages (même numéro que le cache hors ligne) */
+const VER='17';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
 const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0}};
@@ -304,6 +306,8 @@ function blocker(v,o){let x=v.head[0],y=v.head[1],k=0;const d=v.dir;for(;;){cons
 function freeSlot(){for(let i=1;i<8;i++){const s=S.slots[i];if(s.open&&!s.v)return i}return -1}
 const need=v=>v.cap-v.load-v.inc;
 /* une colonne vidée est aussitôt remplacée par la prochaine colonne en attente, quelle que soit sa couleur */
+/* tapis actif : celui de gauche tant qu'il a des colonnes, sinon celui de droite (l'aimant suit la même règle) */
+function feedSide(){return S.wh.some(w=>w.s===0)?0:1}
 function refill(c){
   if(!S.wh.length)return;for(let k=0;k<4;k++)if(S.loop[c*4+k]>=0)return;
   const w=S.wh.shift(),x=Math.min(Math.max(feedX(w.s,w.j),6),414);
@@ -360,7 +364,7 @@ function fly(x,y,v,c,dur){S.fly.push({x0:x,y0:y,v,c,t:0,dur})}
 /* ---------- bonus ---------- */
 function cands(t){
   /* l'aimant ne sert qu'aux véhicules dont la couleur existe encore sur le circuit ou dans les files d'attente */
-  if(t==='magnet')return S.veh.filter(v=>v.state==='dock'&&need(v)>0&&(S.loop.includes(v.color)||S.wh.some(w=>w.c===v.color&&w.n>0)));
+  if(t==='magnet')return S.veh.filter(v=>v.state==='dock'&&need(v)>0&&(S.loop.includes(v.color)||S.wh.some(w=>w.s===feedSide()&&w.c===v.color&&w.n>0)));
   if(t==='heli')return S.veh.filter(v=>v.state==='park');
   const o=grid();return S.veh.filter(v=>v.state==='park'&&!blocker(v,o));
 }
@@ -393,7 +397,7 @@ function applyMagnet(v){
   charge();endSel();let n=need(v),k=0;
   for(let i=CSL-1;i>=0&&n>0;i--)if(S.loop[i]===v.color){const p=cellPos(i);fly(p.x,p.y,v,v.color,.5+k*.06);S.loop[i]=-1;v.inc++;n--;k++}
   /* s'il en manque sur le circuit, l'aimant les prend dans l'entrepôt */
-  for(let i=0;i<S.wh.length&&n>0;)if(S.wh[i].c===v.color){const w=S.wh[i];while(w.n>0&&n>0){fly(Math.min(Math.max(feedX(w.s,w.j),8),412),RC.y,v,v.color,.5+k*.06);w.n--;v.inc++;n--;k++}if(!w.n)S.wh.splice(i,1);else i++}else i++;
+  const fs=feedSide();for(let i=0;i<S.wh.length&&n>0;)if(S.wh[i].s===fs&&S.wh[i].c===v.color){const w=S.wh[i];while(w.n>0&&n>0){fly(Math.min(Math.max(feedX(w.s,w.j),8),412),RC.y,v,v.color,.5+k*.06);w.n--;v.inc++;n--;k++}if(!w.n)S.wh.splice(i,1);else i++}else i++;
   for(let c=0;c<NC;c++)refill(c);
   arp([700,880,1050]);vib(30);
 }
@@ -661,7 +665,7 @@ function settings(){
   <li>Si le quai est complet, que le circuit est plein et qu’aucune caisse ne convient aux véhicules du quai, la partie est perdue.</li>
   <li>Aimant : attire les caisses de la couleur d’un véhicule du quai, depuis le circuit puis l’entrepôt, pour le remplir. Hélicoptère : sort n’importe quel véhicule, même bloqué. VIP : ouvre la place VIP pour un véhicule qui a la voie libre.</li>
   <li>Les places grises s’ouvrent avec des jetons, pour le niveau en cours. Chaque niveau réussi rapporte 100 jetons, puis 1 % de plus par niveau à partir du niveau 40 (101, 102, 103…), et un tour de roue gratuit. Un niveau sur 10 est un niveau difficile.</li></ul></details>
-  <div class="acts"><button class="big alt" data-a="rs">Recommencer le niveau</button><button class="big red" data-a="rz">Réinitialiser la partie</button><button class="big gray" data-a="x">Fermer</button></div>`,
+  <div class="acts"><button class="big alt" data-a="rs">Recommencer le niveau</button><button class="big red" data-a="rz">Réinitialiser la partie</button><button class="big gray" data-a="x">Fermer</button></div><p style="margin:10px 0 0;font-size:13px;color:#8a8f99">Version ${VER}</p>`,
   {wh(){closeM();wheelModal()},rs(){closeM();buildLevel(S.L)},rz(){modal(`<h2>Tout effacer ?</h2><p>Retour au niveau 1 avec 300 jetons et 3 bonus de chaque.</p><div class="acts"><button class="big red" data-a="y">Oui, tout effacer</button><button class="big gray" data-a="n">Annuler</button></div>`,{y(){const k={sound:save.sound,vib:save.vib};save=Object.assign(JSON.parse(JSON.stringify(DEF)),k,{tut:true});persist();buildLevel(1)},n:closeM})},x:closeM});
   $('o-s').onchange=e=>{save.sound=e.target.checked;persist()};
   $('o-v').onchange=e=>{save.vib=e.target.checked;persist()};
