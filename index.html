@@ -141,7 +141,9 @@ function params(L){const h=isHard(L)?1:0,x=Math.max(0,L-40);return{
   gar:L<10?0:L<20?1:L<40?2:Math.min(3+Math.floor(x/60),4),
   garCars:Math.min(3+Math.floor((L-10)/8),6+Math.floor(x/80),7),
   bias:Math.min(.3+L*.05,1.6)+x*.01+h*.4,
-  picks:Math.min(1+Math.floor(x/15)+h,10)}}
+  picks:Math.min(1+Math.floor(x/15)+h,10),
+  /* longueur moyenne des blocs de colonnes de même couleur (tirage sans limite fixe : 5, 9, 15 colonnes ou plus) */
+  big:Math.min(3+L/8,10)+h}}
 /* gain d'un niveau : 100 jetons, +1 % par niveau à partir du niveau 40 */
 const gain=L=>L>=40?100+(L-39):100;
 /* note de difficulté : blocages entre véhicules + quai qu'il faut utiliser en entier */
@@ -191,19 +193,20 @@ function genParking(R,P){
   }
   return placed;
 }
-/* file des caisses : des colonnes de 4 caisses d'une seule couleur, regroupées en blocs de 1 à 3 colonnes de même couleur */
-function genQueue(order,K,R){
-  const q=[],act=[];let nx=0,b=0;
-  const add=()=>{if(nx<order.length){act.push({c:order[nx].color,n:order[nx].cap});nx++}};
+/* file des caisses : des colonnes de 4 caisses d'une seule couleur, regroupées en blocs de longueur aléatoire.
+   big > 0 : un bloc peut aussi prendre les caisses des prochains véhicules de la même couleur (blocs de 5, 9, 15 colonnes ou plus) */
+function genQueue(order,K,R,big){
+  const q=[],rem=order.map(v=>v.cap),act=[];let nx=0,b=0;
+  const add=()=>{while(nx<order.length&&!rem[nx])nx++;if(nx<order.length)act.push(nx++)};
   while(act.length<K&&nx<order.length)add();
+  const take=c=>{let n=0;
+    for(let j=0;j<act.length&&n<4;){const v=act[j];if(order[v].color===c){const t=Math.min(4-n,rem[v]);rem[v]-=t;n+=t;if(!rem[v]){act.splice(j,1);add();continue}}j++}
+    if(big)for(let v=nx;v<order.length&&v<nx+Math.ceil(big*6)&&n<4;v++)if(order[v].color===c&&rem[v]){const t=Math.min(4-n,rem[v]);rem[v]-=t;n+=t}
+    return n};
   while(act.length){
-    const c=act[R()*act.length|0].c;let cols=1+(R()*3|0);
-    while(cols>0){
-      let n=0;
-      for(let j=0;j<act.length&&n<4;){if(act[j].c===c){const t=Math.min(4-n,act[j].n);act[j].n-=t;n+=t;if(!act[j].n){act.splice(j,1);add();continue}}j++}
-      if(!n)break;
-      q.push({c,n,b});cols--;
-    }
+    const c=order[act[R()*act.length|0]].color;
+    let cols=big?1+Math.floor(-Math.log(1-R())*big):1+(R()*3|0);
+    while(cols-->0){const n=take(c);if(!n)break;q.push({c,n,b})}
     b++;
   }
   return q;
@@ -236,12 +239,13 @@ function gen(L){
       else{const v=mkVeh(veh.length,it.len,it.dir,it.head);v.myst=R()<P.myst;veh.push(v);order.push(v)}
     }
     if(order.length<4)continue;
-    const cols=order.map((_,i)=>i<P.nCol?i:R()*P.nCol|0);
+    /* couleurs inégales : certaines couleurs ont beaucoup de véhicules, d'où de longs blocs de caisses */
+    const cw=[...Array(P.nCol)].map(()=>[0,.25+R()*R()*3]).map((w,i)=>[i,w[1]]),cols=order.map((_,i)=>i<P.nCol?i:pick(cw,R));
     for(let i=cols.length-1;i>0;i--){const j=R()*(i+1)|0;[cols[i],cols[j]]=[cols[j],cols[i]]}
     order.forEach((v,i)=>v.color=cols[i]);
     let lv=null;
-    for(let K=P.K;K>1&&!lv;K--)for(let qa=0;qa<25;qa++){const q=genQueue(order,K,R);if(solvable(order,q,4)){lv={veh,gar,order,q};break}}
-    if(!lv){last={veh,gar,order,q:genQueue(order,1,R)};continue}
+    for(let K=P.K;K>1&&!lv;K--)for(let qa=0;qa<25;qa++){const q=genQueue(order,K,R,qa<20?P.big:0);if(solvable(order,q,4)){lv={veh,gar,order,q};break}}
+    if(!lv){last={veh,gar,order,q:genQueue(order,1,R,0)};continue}
     if(P.picks===1)return lv;
     found++;const sc=score(placed,lv);if(sc>bs){bs=sc;best=lv}
   }
@@ -278,11 +282,11 @@ function slotX(i){return SLX+i*SLW+25}
 function parkPos(v){const tx=v.head[0]-D[v.dir][0]*(v.len-1),ty=v.head[1]-D[v.dir][1]*(v.len-1);v.x=GX+((v.head[0]+tx)/2+.5)*CELL;v.y=GY+((v.head[1]+ty)/2+.5)*CELL}
 function buildLevel(L){
   dims(L);const lv=gen(L);
-  const n=Math.min(NC,Math.ceil(lv.q.length*FILL)),loop=new Int8Array(CSL).fill(-1);
+  const n=Math.min(NC,lv.q.length),loop=new Int8Array(CSL).fill(-1);
   for(let k=0;k<n;k++){const w=lv.q[k],c=NC-1-k;for(let j=0;j<w.n;j++)loop[c*4+j]=w.c}
   /* entrepôt : colonnes en attente ; chaque bloc de même couleur arrive par le même côté, les blocs alternent gauche / droite */
   const rk=[0,0],wh=lv.q.slice(n).map(w=>{const s=w.b%2;return{c:w.c,n:w.n,s,j:rk[s]++}});
-  S={L,veh:lv.veh,gar:lv.gar,order:lv.order,loop,wh,pp:new Float32Array(CSL),off:0,fly:[],
+  S={L,veh:lv.veh,gar:lv.gar,order:lv.order,loop,wh,pp:new Float32Array(CSL),it:new Float32Array(CSL).fill(-1),ix:new Float32Array(CSL),iy:new Float32Array(CSL),off:0,fly:[],
      slots:[{vip:1,open:0,lock:0,v:null},...[0,0,0,0].map(()=>({vip:0,open:1,lock:0,v:null})),...[0,0,0].map(()=>({vip:0,open:0,lock:1,v:null}))],
      unl:0,t:0,over:false,loseT:0,sel:null};
   S.veh.forEach(parkPos);
@@ -295,6 +299,12 @@ function grid(){const o=new Int16Array(COLS*ROWS).fill(-1),k=new Int16Array((COL
 function blocker(v,o){let x=v.head[0],y=v.head[1],k=0;const d=v.dir;for(;;){const nx=x+D[d][0],ny=y+D[d][1];if(nx<0||ny<0||nx>=COLS||ny>=ROWS)return null;if(d>3&&o.k){const q=o.k[corner(x,y,d)];if(q!==-1)return{k,id:q}}const c=o[ny*COLS+nx];if(c!==-1)return{k,id:c};x=nx;y=ny;k++}}
 function freeSlot(){for(let i=1;i<8;i++){const s=S.slots[i];if(s.open&&!s.v)return i}return -1}
 const need=v=>v.cap-v.load-v.inc;
+/* une colonne vidée est aussitôt remplacée par la prochaine colonne en attente, quelle que soit sa couleur */
+function refill(c){
+  if(!S.wh.length)return;for(let k=0;k<4;k++)if(S.loop[c*4+k]>=0)return;
+  const w=S.wh.shift(),x=Math.min(Math.max(feedX(w.s,w.j),6),414);
+  for(let k=0;k<w.n;k++){const i=c*4+(w.s?3-k:k);S.loop[i]=w.c;S.it[i]=0;S.ix[i]=x;S.iy[i]=feedY(w.s?3-k:k)}
+}
 function stuck(){const has=new Array(COLORS.length).fill(0);let empty=0;for(let c=0;c<NC;c++){let e=1;for(let k=0;k<4;k++){const x=S.loop[c*4+k];if(x>=0){e=0;has[x]=1}}empty+=e}return(!empty||!S.wh.length)&&!S.veh.some(v=>v.state==='dock'&&need(v)>0&&has[v.color])}
 function match(c){let b=null;for(const v of S.veh)if(v.state==='dock'&&v.color===c&&need(v)>0&&(!b||v.dockT<b.dockT))b=v;return b}
 
@@ -345,12 +355,13 @@ function fly(x,y,v,c,dur){S.fly.push({x0:x,y0:y,v,c,t:0,dur})}
 
 /* ---------- bonus ---------- */
 function cands(t){
-  if(t==='magnet')return S.veh.filter(v=>v.state==='dock'&&need(v)>0);
+  /* l'aimant ne sert qu'aux véhicules dont la couleur existe encore sur le circuit ou dans les files d'attente */
+  if(t==='magnet')return S.veh.filter(v=>v.state==='dock'&&need(v)>0&&(S.loop.includes(v.color)||S.wh.some(w=>w.c===v.color&&w.n>0)));
   if(t==='heli')return S.veh.filter(v=>v.state==='park');
   const o=grid();return S.veh.filter(v=>v.state==='park'&&!blocker(v,o));
 }
 function check(t){
-  if(t==='magnet'&&!cands(t).length)return'Faites d’abord venir au moins un véhicule au quai avant d’utiliser l’aimant.';
+  if(t==='magnet'&&!cands(t).length)return S.veh.some(v=>v.state==='dock'&&need(v)>0)?'Plus aucune caisse disponible pour les couleurs des véhicules du quai.':'Faites d’abord venir au moins un véhicule au quai avant d’utiliser l’aimant.';
   if(t==='heli'&&freeSlot()<0)return'Il faut une place libre au quai pour l’hélicoptère.';
   if(t==='heli'&&!cands(t).length)return'Aucun véhicule à soulever.';
   if(t==='vip'&&S.slots[0].v)return'La place VIP est déjà occupée.';
@@ -379,6 +390,7 @@ function applyMagnet(v){
   for(let i=CSL-1;i>=0&&n>0;i--)if(S.loop[i]===v.color){const p=cellPos(i);fly(p.x,p.y,v,v.color,.5+k*.06);S.loop[i]=-1;v.inc++;n--;k++}
   /* s'il en manque sur le circuit, l'aimant les prend dans l'entrepôt */
   for(let i=0;i<S.wh.length&&n>0;)if(S.wh[i].c===v.color){const w=S.wh[i];while(w.n>0&&n>0){fly(Math.min(Math.max(feedX(w.s,w.j),8),412),RC.y,v,v.color,.5+k*.06);w.n--;v.inc++;n--;k++}if(!w.n)S.wh.splice(i,1);else i++}else i++;
+  for(let c=0;c<NC;c++)refill(c);
   arp([700,880,1050]);vib(30);
 }
 function applyHeli(v){
@@ -421,13 +433,9 @@ function update(dt){
   const st=60*dt*sp,o0=S.off;S.off=(S.off+st)%PLEN;
   for(let c=0;c<NC;c++){
     const a=(c*SPC+o0)%PLEN,b=a+st;
-    if(b>=PLEN)for(let k=0;k<4;k++){const i=c*4+k,col=S.loop[i];if(col<0)continue;const v=match(col);if(v){const p=cellPos(i);fly(p.x,p.y,v,col,.3);S.loop[i]=-1;v.inc++}}
-    /* une colonne de l'entrepôt n'entre que dans un emplacement entièrement vide : les couleurs ne se mélangent pas */
-    for(let s=0;s<2;s++)if(S.wh.length&&S.wh[0].s===s&&crossed(a,b,ENT[s])){
-      let e=1;for(let k=0;k<4;k++)if(S.loop[c*4+k]>=0)e=0;
-      if(e){const w=S.wh.shift();for(let k=0;k<w.n;k++){const i=c*4+(s?3-k:k);S.loop[i]=w.c;S.pp[i]=.3}}}
+    if(b>=PLEN){for(let k=0;k<4;k++){const i=c*4+k,col=S.loop[i];if(col<0)continue;const v=match(col);if(v){const p=cellPos(i);fly(p.x,p.y,v,col,.3);S.loop[i]=-1;v.inc++}}refill(c)}
   }
-  for(let i=0;i<CSL;i++)if(S.pp[i]>0)S.pp[i]-=dt;
+  for(let i=0;i<CSL;i++){if(S.pp[i]>0)S.pp[i]-=dt;if(S.it[i]>=0){S.it[i]+=dt*sp/.45;if(S.it[i]>=1)S.it[i]=-1}}
   {const rk=[0,0];for(const w of S.wh){const t=rk[w.s]++;w.j+=(t-w.j)*Math.min(1,dt*8*sp)}}
   for(let i=S.fly.length-1;i>=0;i--){const f=S.fly[i];f.t+=dt*sp/f.dur;if(f.t>=1){S.fly.splice(i,1);const v=f.v;v.inc--;v.load++;snd(420+v.load*45,.05,'triangle',.05);if(v.load>=v.cap){v.state='full';v.wait=.3;arp([520,780]);vib(30)}}}
   if(S.over)return;
@@ -538,13 +546,16 @@ function drawVeh(v,hi){
 function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bg,0,0);
   ctx.setTransform(sc*dpr,0,0,sc*dpr,0,0);
-  for(let i=0;i<CSL;i++){const c=S.loop[i];if(c<0)continue;const p=cellPos(i);crate(p.x,p.y,c,CS*p.k*(1+Math.max(0,S.pp[i])))}
+  for(let i=0;i<CSL;i++){const c=S.loop[i];if(c<0)continue;const p=cellPos(i);let x=p.x,y=p.y,z=CS*p.k*(1+Math.max(0,S.pp[i]));const t=S.it[i];
+    /* colonne qui arrive de sa file d'attente */
+    if(t>=0){const e=t*t*(3-2*t);x=S.ix[i]+(x-S.ix[i])*e;y=S.iy[i]+(y-S.iy[i])*e;z=CS+(z-CS)*e}
+    crate(x,y,c,z)}
   const hide=[0,0];
   for(const w of S.wh){const x=feedX(w.s,w.j);if(x<-10||x>430){hide[w.s]+=w.n;continue}for(let k=0;k<w.n;k++)crate(x,feedY(w.s?3-k:k),w.c,CS)}
   for(let s=0;s<2;s++)if(hide[s]){const x=s?394:26;ctx.fillStyle='#ffd23f';rr(ctx,x-22,RC.y-77,44,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.font='700 13px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+hide[s],x,RC.y-65.5)}
   drawSlots();
   for(const g of S.gar)drawGar(g);
-  const sel=S.sel,hiOf=v=>sel&&((sel.t==='magnet'&&v.state==='dock'&&need(v)>0)||(sel.t!=='magnet'&&v.state==='park'));
+  const sel=S.sel,mc=sel&&sel.t==='magnet'?cands('magnet'):null,hiOf=v=>sel&&((mc&&mc.includes(v))||(sel.t!=='magnet'&&v.state==='park'));
   const o=sel&&sel.t==='vip'?grid():null;
   for(const v of S.veh)if(v.state==='park')drawVeh(v,hiOf(v)&&(!o||!blocker(v,o)));
   for(const v of S.veh)if(v.state==='dock'||v.state==='full')drawVeh(v,hiOf(v));
@@ -642,7 +653,7 @@ function settings(){
   <div class="acts" style="margin-bottom:8px"><button class="big alt" data-a="wh">Roue de la chance</button></div><label class="row"><span>Son</span><input type="checkbox" id="o-s"${save.sound?' checked':''}></label><label class="row"><span>Vibrations</span><input type="checkbox" id="o-v"${save.vib?' checked':''}></label>
   <details><summary>Comment jouer</summary><ul>
   <li>Touchez un véhicule : il avance tout droit dans le sens de sa flèche. La voie doit être libre jusqu’au bord du parking.</li>
-  <li>Les caisses tournent sans arrêt sur l’anneau. Au passage de la sortie (en bas), elles montent dans les véhicules du quai de leur couleur. Plein, un véhicule part et libère sa place.</li><li>Les caisses arrivent par colonnes de 4 d’une seule couleur, en blocs de 1 à 3 colonnes. Deux files d’attente arrivent des bords gauche et droit : on n’en voit que le début (compteurs jaunes). Une colonne n’entre dans l’anneau que dans un emplacement entièrement vide : choisissez bien les véhicules à mettre au quai.</li>
+  <li>Les caisses tournent sans arrêt sur l’anneau. Au passage de la sortie (en bas), elles montent dans les véhicules du quai de leur couleur. Plein, un véhicule part et libère sa place.</li><li>Les caisses arrivent par colonnes de 4 d’une seule couleur, en blocs de longueur variable (parfois 10 colonnes ou plus). Deux files d’attente arrivent des bords gauche et droit : on n’en voit que le début (compteurs jaunes). Dès qu’une colonne est entièrement chargée dans les véhicules, elle est remplacée par la prochaine colonne en attente, quelle que soit sa couleur. Une colonne entamée garde sa place : choisissez bien les véhicules à mettre au quai.</li>
   <li>Si le quai est complet, que le circuit est plein et qu’aucune caisse ne convient aux véhicules du quai, la partie est perdue.</li>
   <li>Aimant : attire les caisses de la couleur d’un véhicule du quai, depuis le circuit puis l’entrepôt, pour le remplir. Hélicoptère : sort n’importe quel véhicule, même bloqué. VIP : ouvre la place VIP pour un véhicule qui a la voie libre.</li>
   <li>Les places grises s’ouvrent avec des jetons, pour le niveau en cours. Chaque niveau réussi rapporte 100 jetons, puis 1 % de plus par niveau à partir du niveau 40 (101, 102, 103…), et un tour de roue gratuit. Un niveau sur 10 est un niveau difficile.</li></ul></details>
@@ -657,7 +668,7 @@ function handleTap(x,y){
   if(!S||!M.hidden||S.over)return;
   if(y>=SLY-2&&y<=SLY+SLH+2){
     const i=Math.floor((x-SLX)/SLW);if(i<0||i>7)return;const s=S.slots[i];
-    if(S.sel){if(S.sel.t==='magnet'&&s.v&&s.v.state==='dock'&&need(s.v)>0)applyMagnet(s.v);return}
+    if(S.sel){if(S.sel.t==='magnet'&&s.v&&cands('magnet').includes(s.v))applyMagnet(s.v);return}
     if(s.lock){askUnlock(i);return}
     if(i===0&&!s.v)useBonus('vip');
     return;
