@@ -286,8 +286,10 @@ function buildLevel(L){
   dims(L);const lv=gen(L);
   const n=Math.min(NC,lv.q.length),loop=new Int8Array(CSL).fill(-1);
   for(let k=0;k<n;k++){const w=lv.q[k],c=NC-1-k;for(let j=0;j<w.n;j++)loop[c*4+j]=w.c}
-  /* entrepôt : colonnes en attente ; chaque bloc de même couleur arrive par le même côté, les blocs alternent gauche / droite */
-  const rk=[0,0],wh=lv.q.slice(n).map(w=>{const s=w.b%2;return{c:w.c,n:w.n,s,j:rk[s]++}});
+  /* file de gauche = première moitié des colonnes en attente (coupée entre deux blocs), file de droite = la suite :
+     les remplacements viennent de la gauche tant qu'elle n'est pas vide, puis de la droite (même ordre que la vérification de solution) */
+  const rest=lv.q.slice(n);let m=Math.ceil(rest.length/2);while(m>0&&m<rest.length&&rest[m].b===rest[m-1].b)m++;
+  const rk=[0,0],wh=rest.map((w,i)=>{const s=i<m?0:1;return{c:w.c,n:w.n,s,j:rk[s]++}});
   S={L,veh:lv.veh,gar:lv.gar,order:lv.order,loop,wh,pp:new Float32Array(CSL),it:new Float32Array(CSL).fill(-1),ix:new Float32Array(CSL),iy:new Float32Array(CSL),off:0,fly:[],
      slots:[{vip:1,open:0,lock:0,v:null},...[0,0,0,0].map(()=>({vip:0,open:1,lock:0,v:null})),...[0,0,0].map(()=>({vip:0,open:0,lock:1,v:null}))],
      unl:0,t:0,over:false,loseT:0,sel:null};
@@ -655,7 +657,7 @@ function settings(){
   <div class="acts" style="margin-bottom:8px"><button class="big alt" data-a="wh">Roue de la chance</button></div><label class="row"><span>Son</span><input type="checkbox" id="o-s"${save.sound?' checked':''}></label><label class="row"><span>Vibrations</span><input type="checkbox" id="o-v"${save.vib?' checked':''}></label>
   <details><summary>Comment jouer</summary><ul>
   <li>Touchez un véhicule : il avance tout droit dans le sens de sa flèche. La voie doit être libre jusqu’au bord du parking.</li>
-  <li>Les caisses tournent sans arrêt sur l’anneau. Au passage de la sortie (en bas), elles montent dans les véhicules du quai de leur couleur. Plein, un véhicule part et libère sa place.</li><li>Les caisses arrivent par colonnes de 4 d’une seule couleur, en blocs de longueur variable (parfois 10 colonnes ou plus). Deux files d’attente arrivent des bords gauche et droit : on n’en voit que le début (compteurs jaunes). Dès qu’une colonne est entièrement chargée dans les véhicules, elle est remplacée par la prochaine colonne en attente, quelle que soit sa couleur. Une colonne entamée garde sa place : choisissez bien les véhicules à mettre au quai.</li>
+  <li>Les caisses tournent sans arrêt sur l’anneau. Au passage de la sortie (en bas), elles montent dans les véhicules du quai de leur couleur. Plein, un véhicule part et libère sa place.</li><li>Les caisses arrivent par colonnes de 4 d’une seule couleur, en blocs de longueur variable (parfois 10 colonnes ou plus). Deux files d’attente arrivent des bords gauche et droit : on n’en voit que le début (compteurs jaunes). Les remplacements viennent d’abord de la file de gauche ; quand elle est vide, la file de droite prend le relais. Dès qu’une colonne est entièrement chargée dans les véhicules, elle est remplacée par la prochaine colonne en attente, quelle que soit sa couleur. Une colonne entamée garde sa place : choisissez bien les véhicules à mettre au quai.</li>
   <li>Si le quai est complet, que le circuit est plein et qu’aucune caisse ne convient aux véhicules du quai, la partie est perdue.</li>
   <li>Aimant : attire les caisses de la couleur d’un véhicule du quai, depuis le circuit puis l’entrepôt, pour le remplir. Hélicoptère : sort n’importe quel véhicule, même bloqué. VIP : ouvre la place VIP pour un véhicule qui a la voie libre.</li>
   <li>Les places grises s’ouvrent avec des jetons, pour le niveau en cours. Chaque niveau réussi rapporte 100 jetons, puis 1 % de plus par niveau à partir du niveau 40 (101, 102, 103…), et un tour de roue gratuit. Un niveau sur 10 est un niveau difficile.</li></ul></details>
