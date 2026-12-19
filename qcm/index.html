@@ -69,6 +69,12 @@ header{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:48px m
 .blue{background:var(--blue);color:#fff}
 .vide{text-align:center;padding:30px 10px;color:var(--mute)}
 </style>
+<style>
+#install{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:10px 12px 0;padding:10px 12px;border-radius:14px;background:var(--gold);color:#141838;font-weight:800}
+#install button{background:#141838;color:#fff;min-height:40px}
+#install small{display:block;font-weight:600;font-size:13px}
+</style>
+<div id="install" class="hid"><div>Installer le QCM sur ce téléphone<small id="installAide">Icône sur l’écran d’accueil, jeu sans connexion</small></div><button id="btnInstall">Installer</button></div>
 <nav id="themes" aria-label="Thème"></nav>
 <div class="wrap">
   <section id="carte">
@@ -404,14 +410,24 @@ addEventListener('keydown',e=>{if(e.key==='Escape'){fermerConfirm()}});
 const fsOn=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
 function pleinEcran(){if(fsOn())return;const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;
   if(f)try{const r=f.call(e,{navigationUI:'hide'});r&&r.catch&&r.catch(()=>{})}catch(x){}}
-let autoFs=true;try{autoFs=localStorage.getItem('qcm-fs')!=='0'}catch(e){}
+let autoFs=false;
 addEventListener('pointerup',e=>{if(autoFs&&e.target.id!=='plein')pleinEcran()},true);
-$('plein').onclick=()=>{if(fsOn()){autoFs=false;try{localStorage.setItem('qcm-fs','0')}catch(e){};(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else{autoFs=true;try{localStorage.setItem('qcm-fs','1')}catch(e){};pleinEcran()}};
+$('plein').onclick=()=>{if(fsOn())(document.exitFullscreen||document.webkitExitFullscreen).call(document);else pleinEcran()};
 
 
 /* ---------- hors connexion : le jeu se garde dans le téléphone ---------- */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+
+/* ---------- installation de l'appli ---------- */
+const installee=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;
+let invite=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();invite=e;if(!installee()){$('install').classList.remove('hid');$('btnInstall').classList.remove('hid')}});
+addEventListener('appinstalled',()=>{$('install').classList.add('hid');invite=null});
+$('btnInstall').onclick=async()=>{if(!invite)return;invite.prompt();try{await invite.userChoice}catch(e){}invite=null;$('install').classList.add('hid')};
+// navigateur sans invitation (navigateur intégré d'une autre appli) : expliquer quoi faire
+setTimeout(()=>{if(!installee()&&!invite){$('installAide').textContent='Ouvrez cette page dans Chrome, puis ⋮ → Installer l’application';$('btnInstall').classList.add('hid');$('install').classList.remove('hid')}},4000);
 
 /* ---------- démarrage ---------- */
 dessinerRoue();
