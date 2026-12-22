@@ -74,6 +74,22 @@ footer{padding:3px 8px 7px;gap:8px;justify-content:center}
 details{text-align:left;margin:12px 0;color:#4b505c;font-weight:500}
 summary{font-weight:700;color:#22252c;min-height:32px;cursor:pointer}
 details li{margin:6px 0}
+#modeb{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2;height:34px;border:0;border-radius:999px;background:#3d6fd8;box-shadow:0 3px 0 #24479a;color:#fff;display:flex;align-items:center;gap:5px;padding:0 11px 0 4px;font-size:13.5px;line-height:1}
+#modeb::after{content:'';width:7px;height:7px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:translateY(-2px) rotate(45deg);margin-left:3px}
+#modeb i{width:25px;height:25px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
+#modeb svg{width:21px;height:21px}
+#modeb:active{transform:translate(-50%,calc(2px - 50%));box-shadow:0 1px 0 #24479a}
+#modeb.ros{background:#8e5bd8;box-shadow:0 3px 0 #5e3a99}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 16px}
+.mcard{position:relative;border:3px solid #e1e4ea;border-radius:20px;background:#f4f5f8;padding:12px 6px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 0 #cfd3db}
+.mcard svg{width:92px;height:92px;margin-bottom:4px}
+.mcard b{font-size:21px;line-height:1.1}
+.mcard small{color:#6b7080;font-weight:500;font-size:13.5px;line-height:1.2}
+.mcard:active{transform:translateY(2px);box-shadow:0 2px 0 #cfd3db}
+.mcard.on{border-color:#34b56a;background:#eafaf0;box-shadow:0 4px 0 #22834a}
+.mcard.on::after{content:'✓';position:absolute;top:-11px;right:-9px;width:28px;height:28px;border-radius:50%;background:#34b56a;color:#fff;font-size:17px;line-height:28px;border:2px solid #fff}
+.mcard[data-a=ros].on{border-color:#8e5bd8;background:#f3ecfd;box-shadow:0 4px 0 #5e3a99}
+.mcard[data-a=ros].on::after{background:#8e5bd8}
 @media (prefers-reduced-motion:reduce){#wheel{transition-duration:.01s}#toast{transition:none}}
 </style>
 </head>
@@ -81,6 +97,7 @@ details li{margin:6px 0}
 
 <main id="stage">
   <button class="ico" id="gear" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="#fff"><circle cx="12" cy="12" r="8" stroke-width="4" stroke-dasharray="3.2 3.08"/><circle cx="12" cy="12" r="5.2" stroke-width="2.6"/></svg></button>
+  <button id="modeb" aria-label="Mode de jeu"><i id="modei"></i><span id="model">Classique</span></button>
   <canvas id="cv" aria-label="Plateau de jeu"></canvas>
   <div id="toast" role="status"></div>
   <div id="banner"><span id="btext"></span><button id="bcancel">Annuler</button></div>
@@ -99,8 +116,20 @@ details li{margin:6px 0}
 const W=420,TOPH=300,SLY=306,SLH=60,ROAD_Y=379,DOCK_Y=336,GY0=392,SLW=50,SLX=10,SP=15,DOCKL=56;
 const HEAD={x:210};
 let H=830,COLS=9,ROWS=11,CELL=42,GX=21,GY=362;
+/* mode Rosace : parking circulaire (centre RCX,RCY ; rayon RPX en px, RCL en cases), véhicules tournés vers l'extérieur, passagers au lieu de caisses */
+let ROS=false,RCX=210,RCY=600,RPX=190,RCL=5,RZ=null;
+/* RZ : cadrage de la rosace générée (centre et rayon réellement occupés, en cases) : on zoome pour qu'elle remplisse le parking */
+function rosFrame(veh){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const cs=[];
+  for(const v of veh){const f=bodyR(v.cx,v.cy,v.ang,v.len);for(const a of [-1,1])for(const b of [-1,1]){const x=f.cx+f.ux*f.hl*a-f.uy*f.hw*b,y=f.cy+f.uy*f.hl*a+f.ux*f.hw*b;cs.push(x,y);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}}
+  const ox=(x0+x1)/2,oy=(y0+y1)/2;let r=0;for(let i=0;i<cs.length;i+=2)r=Math.max(r,Math.hypot(cs[i]-ox,cs[i+1]-oy));
+  return{x:ox,y:oy,r:Math.max(r+.12,RCL*.8)};
+}
+/* rayon de la rosace en cases : plus il est grand, plus les véhicules sont petits et nombreux */
+const rosR=L=>L<4?4:L<8?4.6:L<15?5.2:L<30?5.8:L<60?6.3:6.8;
 /* le parking s'agrandit avec les niveaux : 9×11, 10×12 (niv. 15), 11×13 (niv. 30), 12×14 (niv. 100) */
-function dims(L){const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=10+t;CELL=Math.min(412/COLS,(H-GY0-4)/ROWS);GX=(W-COLS*CELL)/2;GY=GY0+(H-GY0-4-ROWS*CELL)/2}
+function dims(L){if(ROS){const hz=H-GY0-4;RCL=rosR(L);RPX=Math.min(196,hz/2-8);CELL=RPX/(RZ?RZ.r:RCL);COLS=ROWS=2*RCL;RCX=W/2;RCY=GY0+4+hz/2;GX=RCX-(RZ?RZ.x:RCL)*CELL;GY=RCY-(RZ?RZ.y:RCL)*CELL;return}
+const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=10+t;CELL=Math.min(412/COLS,(H-GY0-4)/ROWS);GX=(W-COLS*CELL)/2;GY=GY0+(H-GY0-4-ROWS*CELL)/2}
 const COLORS=['#e01b24','#1a62e0','#119944','#ffc400','#7d2ee0','#ff6a00','#ff5ccf','#00aed1','#7f4a1e','#f6f6f6','#7cc400'];
 const CN=['rouge','bleue','verte','jaune','violette','orange','rose','cyan','marron','blanche','citron'];
 /* capacités multiples de 4 : chaque véhicule reçoit des colonnes entières de 4 caisses, aucune colonne incomplète */
@@ -128,13 +157,14 @@ const footR=(cx,cy,a,len,dg)=>dg?rect(cx,cy,a,vhl(len)+VM,VHW+VM):rect(cx,cy,a,l
 const corrR=(cx,cy,a)=>rect(cx+Math.sin(a)*CORR,cy-Math.cos(a)*CORR,a,CORR,VHW);
 const KEY='quaiexpress.v1';
 /* numéro de version affiché dans les réglages (même numéro que le cache hors ligne) */
-const VER='22';
+const VER='23';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
-const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0}};
+const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0},mode:'classic',ros:{level:1,tut:false}};
 let save=JSON.parse(JSON.stringify(DEF));
-function merge(s){if(s&&s.level>0){save=Object.assign({},save,s,{inv:Object.assign({},save.inv,s.inv),stats:s.stats||{done:s.level-1,earned:0}})}}
+function merge(s){if(s&&s.level>0){save=Object.assign({},save,s,{inv:Object.assign({},save.inv,s.inv),stats:s.stats||{done:s.level-1,earned:0},ros:Object.assign({},DEF.ros,save.ros,s.ros)})}}
 try{merge(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
+if(save.mode!=='rosace')save.mode='classic';
 if(save.fast&&save.speed===1)save.speed=3;delete save.fast;if(![1,3,5,7].includes(save.speed))save.speed=1;
 let S=null,sc=1,dpr=1,wrot=0,spinning=false,toastT=0;
 
@@ -164,6 +194,74 @@ const gain=L=>L>=40?100+(L-39):100;
 /* note de difficulté : blocages entre véhicules + quai qu'il faut utiliser en entier */
 function score(placed,lv){let b=0;for(const it of placed)b+=it.bk;return b+(solvable(lv.order,lv.q,3)?0:15)}
 
+/* mode Rosace : mêmes réglages que le mode classique (couleurs, caisses, véhicules cachés), sans garage ; le nombre de véhicules est limité par la place dans la rosace */
+function paramsR(L){const P=params(L),h=isHard(L)?1:0;P.gar=0;if(L>=20)P.K=Math.min(P.K+1,8);
+  P.nVeh=Math.min(8+Math.floor(L*1.3)+h*4,60);
+  P.sizes=L<3?[[2,1],[3,5]]:L<10?[[2,3],[3,8],[4,6]]:[[2,3],[3,6],[4,7],[5,3]];
+  /* part de véhicules exactement dans l'axe du rayon, part de véhicules tournés de 45° de plus (plus de croisements), irrégularité du tassement */
+  P.rad=Math.max(.35,.7-L*.006);P.tilt=Math.min(.1+L*.004,.3);P.jit=1.2;P.dep=.6;
+  return P}
+/* rosace : 1) on tasse les véhicules en rond, du centre vers l'extérieur, chacun tourné vers l'extérieur
+   (rayon exact ou l'une des 8 directions à 45° proches du rayon ; près du centre, l'une des 8 directions) ;
+   2) on cherche un ordre de sortie : à chaque étape, un véhicule dont la voie est libre jusqu'au bord sort ;
+   en cas de blocage circulaire (deux véhicules qui se gênent l'un l'autre), on retire un des véhicules bloqués.
+   On renvoie l'ordre inverse de sortie (comme genParking : le dernier posé sort le premier). */
+function genRos(R,P){
+  const Rc=RCL,Q=Math.PI/4,all=[];
+  const inC=f=>{for(const a of [-1,1])for(const b of [-1,1]){const x=f.cx+f.ux*f.hl*a-f.uy*f.hw*b-Rc,y=f.cy+f.uy*f.hl*a+f.ux*f.hw*b-Rc;if(x*x+y*y>Rc*Rc)return false}return true};
+  const ok=f=>inC(f)&&all.every(g=>!hitR(f,g.f));
+  let fails=0;
+  /* quand les grands ne trouvent plus de place, on bouche les trous avec des petits */
+  while(all.length<P.nVeh&&fails<9){
+    const L0=fails>=3?2:pick(P.sizes,R);let best=null,bs=1e9;
+    for(let k=0;k<300&&!(k===200&&best);k++){
+      /* repli vers une taille plus petite si la grande ne trouve pas de place (jamais en dessous de 3 pour un très grand) */
+      const len=k<200||L0<3?L0:Math.max(L0>4?3:2,L0-1);
+      let a,cx,cy,r,th;const m0=R();
+      if(m0<P.dep){
+        /* arrivée depuis le bord : le véhicule entre en marche arrière vers le centre et s'arrête au contact (rosace tassée) */
+        th=R()*2*Math.PI;const m=R();
+        a=m<P.rad?th:(Math.round(th/Q)+(m>1-P.tilt?(R()<.5?-1:1):0))*Q;
+        const ux=Math.sin(a),uy=-Math.cos(a),r0=Rc-vhl(len)-.1;cx=Rc+r0*Math.sin(th);cy=Rc-r0*Math.cos(th);
+        let f=footR(cx,cy,a,len,true);if(!ok(f))continue;
+        for(let t=0;t<90;t++){const x=cx-ux*.08,y=cy-uy*.08;if(Math.hypot(x-Rc,y-Rc)>=Math.hypot(cx-Rc,cy-Rc)-.01)break;const g=footR(x,y,a,len,true);if(!ok(g))break;cx=x;cy=y;f=g}
+        r=Math.hypot(cx-Rc,cy-Rc);th=Math.atan2(cx-Rc,-(cy-Rc));
+        if(r<1.1||Math.abs(Math.atan2(Math.sin(a-th),Math.cos(a-th)))<=1.2){const sc=r+R()*P.jit;if(sc<bs){bs=sc;best={len,ang:a,cx,cy,f}}}
+        continue;
+      }
+      if(all.length&&m0<P.dep+.25){
+        /* au contact d'un véhicule déjà posé : juste devant lui (il sera bloqué) ou à côté, parallèle (rangée) */
+        const g=all[R()*all.length|0],ux=Math.sin(g.ang),uy=-Math.cos(g.ang),h0=vhl(g.len)+VM,h1=vhl(len)+VM;
+        if(R()<.3){const d=h0+h1+.03;cx=g.cx+ux*d;cy=g.cy+uy*d}
+        else{const sd=R()<.5?-1:1,w=2*(VHW+VM)+.03,t=(R()<.5?1:-1)*(h0-h1)*(R()<.7?1:R());cx=g.cx-uy*w*sd+ux*t;cy=g.cy+ux*w*sd+uy*t}
+        r=Math.hypot(cx-Rc,cy-Rc);th=Math.atan2(cx-Rc,-(cy-Rc));
+      }else{r=Rc*Math.sqrt(R());th=R()*2*Math.PI;cx=Rc+r*Math.sin(th);cy=Rc-r*Math.cos(th)}
+      {const m=R();
+        if(r<1.1)a=(R()*8|0)*Q;
+        else if(m<P.rad)a=th;
+        else a=(Math.round(th/Q)+(m>1-P.tilt?(R()<.5?-1:1):0))*Q;
+      }
+      if(r>=1.1){let d=a-th;d=Math.atan2(Math.sin(d),Math.cos(d));if(Math.abs(d)>1.2)continue}
+      const f=footR(cx,cy,a,len,true);
+      if(!ok(f))continue;
+      const sc=r+R()*P.jit;
+      if(sc<bs){bs=sc;best={len,ang:a,cx,cy,f}}
+    }
+    if(!best){fails++;continue}
+    /* tassement : le véhicule recule (vers le centre) tant qu'il a la place */
+    {const ux=Math.sin(best.ang),uy=-Math.cos(best.ang);for(let t=0;t<30;t++){const x=best.cx-ux*.1,y=best.cy-uy*.1,f=footR(x,y,best.ang,best.len,true);if(Math.hypot(x-Rc,y-Rc)>=Math.hypot(best.cx-Rc,best.cy-Rc)-.02||!ok(f))break;best.cx=x;best.cy=y;best.f=f}}
+    best.dg=true;best.dir=4;best.head=null;best.b=bodyR(best.cx,best.cy,best.ang,best.len);best.cr=corrR(best.cx,best.cy,best.ang);
+    fails=0;all.push(best);
+  }
+  for(const it of all){it.bk=0;for(const o of all)if(o!==it&&hitR(it.cr,o.b))it.bk++}
+  const rem=all.slice(),ord=[],fr=[];
+  while(rem.length){
+    fr.length=0;for(const it of rem)if(rem.every(o=>o===it||!hitR(it.cr,o.b)))fr.push(it);
+    if(!fr.length){let w=rem[0];for(const it of rem)if(it.bk>w.bk)w=it;rem.splice(rem.indexOf(w),1);continue}
+    const it=fr[R()*fr.length|0];ord.push(it);rem.splice(rem.indexOf(it),1);
+  }
+  return ord.reverse();
+}
 /* ---------- génération : chaque véhicule posé doit avoir la voie libre parmi ceux posés avant lui ---------- */
 function genParking(R,P){
   const placed=[],fps=[],obs=[];
@@ -242,9 +340,9 @@ function solvable(order,q,slots){
 }
 function mkVeh(id,len,dir,head,an){const a=an?an.ang:ANG(dir);return{id,len,cap:CAP[len],dir,head,ang:a,cx:an?an.cx:0,cy:an?an.cy:0,color:0,state:'park',load:0,inc:0,myst:false,rev:false,x:0,y:0,a,ta:a,Ld:(len-.42)*CELL,Wd:Math.min(CELL-6,.86*CELL),path:null,pi:0,slot:-1,shake:0,pop:0,bump:null,dockT:0,wait:0}}
 function gen(L){
-  const P=params(L);let last=null,best=null,bs=-1,found=0;
+  const P=ROS?paramsR(L):params(L);let last=null,best=null,bs=-1,found=0;
   for(let at=0;at<40&&found<P.picks;at++){
-    const R=rng(L*7919+at*104729+17),placed=genParking(R,P),veh=[],gar=[],order=[];
+    const R=rng(L*7919+at*104729+17+(ROS?524287:0)),placed=ROS?genRos(R,P):genParking(R,P),veh=[],gar=[],order=[];
     for(let i=placed.length-1;i>=0;i--){
       const it=placed[i];
       if(it.g){const g={cell:it.cell,dir:it.dir,q:[],t:1};for(let k=0;k<it.m;k++){const v=mkVeh(veh.length,3,it.dir,it.head);v.state='wait';g.q.push(v);veh.push(v);order.push(v)}gar.push(g)}
@@ -293,8 +391,12 @@ function crossed(a,b,X){return(a<X&&b>=X)||(a<X+PLEN&&b>=X+PLEN)}
 /* ---------- niveau ---------- */
 function slotX(i){return SLX+i*SLW+25}
 function parkPos(v){if(v.dir<4){v.cx=v.head[0]+.5-D[v.dir][0]*(v.len-1)/2;v.cy=v.head[1]+.5-D[v.dir][1]*(v.len-1)/2}v.x=GX+v.cx*CELL;v.y=GY+v.cy*CELL}
+/* niveau en cours du mode choisi (le mode Rosace a sa propre progression) */
+const curL=()=>save.mode==='rosace'?save.ros.level:save.level;
 function buildLevel(L){
+  ROS=save.mode==='rosace';RZ=null;
   dims(L);const lv=gen(L);
+  if(ROS){RZ=rosFrame(lv.veh);dims(L);for(const v of lv.veh){v.Ld=pL(v);v.Wd=pW(v)}}
   const n=Math.min(NC,lv.q.length),loop=new Int8Array(CSL).fill(-1);
   for(let k=0;k<n;k++){const w=lv.q[k],c=NC-1-k;for(let j=0;j<w.n;j++)loop[c*4+j]=w.c}
   /* file de gauche = première moitié des colonnes en attente (coupée entre deux blocs), file de droite = la suite :
@@ -307,7 +409,9 @@ function buildLevel(L){
   S.veh.forEach(parkPos);
   endSel();closeM();ui();drawBg();
   if(isHard(L))toast('Niveau difficile !',1800);
-  if(L===1&&!save.tut){save.tut=true;persist();toast('Touchez un véhicule dont la route est libre : il rejoint le quai et charge les caisses de sa couleur.',5000)}
+  if(ROS){if(L===1&&!save.ros.tut){save.ros.tut=true;persist();toast('Mode Rosace : touchez un véhicule dont la route est libre jusqu’au bord. Le nombre sur son toit = ses places : il embarque les passagers de sa couleur.',6000)}}
+  else if(L===1&&!save.tut){save.tut=true;persist();toast('Touchez un véhicule dont la route est libre : il rejoint le quai et charge les caisses de sa couleur.',5000)}
+  modeUI();
 }
 /* obstacles du parking : corps des véhicules garés et cases des garages */
 function obstacles(){const o=[];for(const w of S.veh)if(w.state==='park')o.push({id:w.id,r:bodyR(w.cx,w.cy,w.ang,w.len)});for(const g of S.gar)o.push({id:-2,r:rect(g.cell[0]+.5,g.cell[1]+.5,0,.49,.49)});return o}
@@ -333,7 +437,8 @@ function match(c){let b=null;for(const v of S.veh)if(v.state==='dock'&&v.color==
 function send(v,i){
   S.slots[i].v=v;v.slot=i;v.state='go';v.rev=true;
   const sx=slotX(i),p=[];
-  if(v.dir===0)p.push({x:v.x,y:ROAD_Y});
+  if(ROS)rosPath(v,sx,p);
+  else if(v.dir===0)p.push({x:v.x,y:ROAD_Y});
   else if(v.dir===1)p.push({x:W+70,y:v.y},{x:W+70,y:ROAD_Y,tp:1});
   else if(v.dir===3)p.push({x:-70,y:v.y},{x:-70,y:ROAD_Y,tp:1});
   else if(v.dir>3){
@@ -346,6 +451,17 @@ function send(v,i){
   else p.push({x:v.x,y:H+100},{x:sx<W/2?-70:W+70,y:ROAD_Y,tp:1});
   p.push({x:sx,y:ROAD_Y},{x:sx,y:DOCK_Y});
   v.path=p;v.pi=0;snd(330,.08,'triangle');
+}
+/* rosace : tout droit jusqu'au bord, puis tour de la rosace sur l'anneau extérieur jusqu'au haut, puis la route du quai */
+function rosPath(v,sx,p){
+  const dx=Math.sin(v.ang),dy=-Math.cos(v.ang),Rx=RPX+14;
+  if(dy<-.3){const m=(v.y-ROAD_Y)/-dy,xr=v.x+dx*m;if(xr>16&&xr<W-16){p.push({x:xr,y:ROAD_Y});return}}
+  const px=v.x-RCX,py=v.y-RCY,b=px*dx+py*dy,t=-b+Math.sqrt(Math.max(0,b*b-(px*px+py*py-Rx*Rx))),ex=v.x+dx*t,ey=v.y+dy*t;
+  p.push({x:ex,y:ey});
+  /* angle compté depuis le haut, sens horaire ; on rejoint le haut par le côté le plus court (côté du quai visé si c'est égal) */
+  let th=Math.atan2(ex-RCX,-(ey-RCY));const E=.6,sg=Math.abs(Math.abs(th)-Math.PI)<.2?(sx<RCX?-1:1):Math.sign(th)||1;
+  if(Math.abs(th)>E){if(Math.sign(th)!==sg)th+=sg*2*Math.PI;const n=Math.ceil((Math.abs(th)-E)/.14);for(let k=1;k<=n;k++){const a=th+(sg*E-th)*k/n;p.push({x:RCX+Rx*Math.sin(a),y:RCY-Rx*Math.cos(a)})}}
+  const l=p[p.length-1];p.push({x:Math.min(W-16,Math.max(16,l.x+(RCX-l.x)*.35)),y:ROAD_Y});
 }
 function tapPark(v){
   const b=blocker(v,obstacles());
@@ -372,7 +488,8 @@ function move(v,dist){
   }
   if(v.pi>=v.path.length){v.path=null;arrive(v)}
 }
-function fly(x,y,v,c,dur){S.fly.push({x0:x,y0:y,v,c,t:0,dur})}
+/* dl : attente avant le départ (en fraction de la durée) : en mode Rosace les passagers montent un par un */
+function fly(x,y,v,c,dur,dl){S.fly.push({x0:x,y0:y,v,c,t:-(dl||0),dur})}
 
 /* ---------- bonus ---------- */
 function cands(t){
@@ -455,7 +572,7 @@ function update(dt){
   const st=60*dt*sp,o0=S.off;S.off=(S.off+st)%PLEN;
   for(let c=0;c<NC;c++){
     const a=(c*CSP+o0)%PLEN,b=a+st;
-    if(b>=PLEN){for(let k=0;k<4;k++){const i=c*4+k,col=S.loop[i];if(col<0)continue;const v=match(col);if(v){const p=cellPos(i);fly(p.x,p.y,v,col,.3);S.loop[i]=-1;v.inc++}}}
+    if(b>=PLEN){let q=0;for(let k=0;k<4;k++){const i=c*4+k,col=S.loop[i];if(col<0)continue;const v=match(col);if(v){const p=cellPos(i);fly(p.x,p.y,v,col,.3,ROS?q++*.4:0);S.loop[i]=-1;v.inc++}}}
     /* un emplacement vide n'est rempli qu'en passant devant le tapis actif (gauche d'abord, puis droite) */
     if(crossed(a,b,ENT[0])&&feedSide()===0)refill(c);else if(crossed(a,b,ENT[1])&&feedSide()===1)refill(c);
   }
@@ -480,6 +597,25 @@ function crate(x,y,c,s){s=s||12;const h=s/2,col=COLORS[c],t=s*.62;
   ctx.fillStyle='rgba(255,255,255,.24)';rr(ctx,x-h+2,y-h+1.4,s-4,t*.28,2);ctx.fill();
   ctx.fillStyle=SH(col,-.5);ctx.fillRect(x-h+1.5,y-h+t,s-3,1);ctx.fillRect(x-.5,y-h+t+1,1,s-t-2);
 }
+/* passager vu de dessus (mode Rosace) : épaules et tête de la couleur du groupe, contour plus sombre ; dessin mis en cache, une image par couleur */
+const PSP=[],PSZ=96;
+function pSprite(c){
+  let s=PSP[c];if(s)return s;
+  s=PSP[c]=document.createElement('canvas');s.width=s.height=PSZ;const g=s.getContext('2d'),u=PSZ/1.5,col=COLORS[c],dk=SH(col,c===9?-.5:-.45);
+  g.translate(PSZ/2,PSZ/2);g.lineJoin='round';
+  g.fillStyle='rgba(0,0,0,.24)';g.beginPath();g.ellipse(.07*u,.36*u,.43*u,.17*u,0,0,7);g.fill();
+  /* épaules */
+  g.fillStyle=SH(col,-.12);g.strokeStyle=dk;g.lineWidth=.07*u;
+  g.beginPath();g.moveTo(-.44*u,.38*u);g.bezierCurveTo(-.47*u,-.02*u,-.3*u,-.08*u,0,-.08*u);g.bezierCurveTo(.3*u,-.08*u,.47*u,-.02*u,.44*u,.38*u);g.quadraticCurveTo(0,.47*u,-.44*u,.38*u);g.closePath();g.fill();g.stroke();
+  g.fillStyle='rgba(255,255,255,.22)';g.beginPath();g.ellipse(-.22*u,.12*u,.11*u,.16*u,-.5,0,7);g.fill();
+  /* tête */
+  g.fillStyle=SH(col,.18);g.beginPath();g.arc(0,-.16*u,.27*u,0,7);g.fill();g.stroke();
+  g.fillStyle='rgba(255,255,255,.5)';g.beginPath();g.ellipse(-.09*u,-.26*u,.09*u,.06*u,-.6,0,7);g.fill();
+  return s;
+}
+function person(x,y,c,s){s=s||12;const h=s*.75;ctx.drawImage(pSprite(c),x-h,y-h,2*h,2*h)}
+/* petit décalage fixe par place : les passagers forment une foule, pas une grille */
+const JX=new Float32Array(1024),JY=new Float32Array(1024);{const R=rng(99);for(let i=0;i<1024;i++){JX[i]=(R()-.5)*2.6;JY[i]=(R()-.5)*2.6}}
 function drawBg(){
   const c=bctx;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,bg.width,bg.height);c.setTransform(sc*dpr,0,0,sc*dpr,0,0);
   c.fillStyle='#c3c7d1';c.fillRect(0,0,W,TOPH+2);
@@ -500,6 +636,22 @@ function drawBg(){
   c.fillStyle='#8f95a3';c.fillRect(0,ROAD_Y-9,W,18);
   c.strokeStyle='#ffd23f';c.lineWidth=2;c.setLineDash([12,10]);c.beginPath();c.moveTo(0,ROAD_Y);c.lineTo(W,ROAD_Y);c.stroke();c.setLineDash([]);
   c.fillStyle='#d3d6de';c.fillRect(0,ROAD_Y+9,W,H-ROAD_Y-9);
+  if(ROS){
+    /* rosace : anneau de sortie, place circulaire marquée de rayons et de cercles */
+    c.save();c.beginPath();c.rect(0,ROAD_Y+9,W,H);c.clip();
+    const R0=RPX+6;
+    c.fillStyle='#bfc3cd';c.beginPath();c.arc(RCX,RCY,R0+20,0,7);c.fill();
+    c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=2;c.setLineDash([12,10]);c.beginPath();c.arc(RCX,RCY,R0+10,0,7);c.stroke();c.setLineDash([]);
+    c.fillStyle='rgba(0,0,0,.08)';c.beginPath();c.arc(RCX,RCY+3,R0+2,0,7);c.fill();
+    c.fillStyle='#cdd1da';c.beginPath();c.arc(RCX,RCY,R0,0,7);c.fill();
+    c.strokeStyle='#f4f5f8';c.lineWidth=4;c.stroke();
+    c.strokeStyle='#c1c5cf';c.lineWidth=1.5;
+    for(let k=0;k<16;k++){const a=k*Math.PI/8;c.beginPath();c.moveTo(RCX+Math.sin(a)*R0*.12,RCY-Math.cos(a)*R0*.12);c.lineTo(RCX+Math.sin(a)*(R0-3),RCY-Math.cos(a)*(R0-3));c.stroke()}
+    for(const f of [.38,.7]){c.beginPath();c.arc(RCX,RCY,R0*f,0,7);c.stroke()}
+    c.fillStyle='#c1c5cf';c.beginPath();c.arc(RCX,RCY,R0*.12,0,7);c.fill();
+    c.restore();
+    return;
+  }
   c.fillStyle='#c3c7d1';
   for(let y=0;y<=ROWS;y++)for(let x=0;x<=COLS;x++){c.fillRect(GX+x*CELL-1.5,GY+y*CELL-1.5,3,3)}
 }
@@ -554,7 +706,9 @@ function drawVeh(v,hi){
   ctx.fillStyle='#253445';rr(ctx,-hw+5,-hl+4.5,Wd-10,Math.min(8,cab*.4),3);ctx.fill();
   const cy0=-hl+cab+2.5,ch=hl-3-cy0;
   if(v.len>2){ctx.fillStyle=SH(col,-.12);rr(ctx,-hw+3,cy0,Wd-6,ch,4);ctx.fill()}
-  if(v.state==='park'||v.state==='wait'||(v.state==='go'&&v.Ld>DOCKL+14)){
+  if(ROS&&(v.state==='park'||v.state==='wait'||(v.state==='go'&&v.Ld>DOCKL+14)))rosRoof(v,cab,cy0,ch,hl,Wd,hide);
+  else if(ROS)rosDock(v,col,Wd,cy0,ch);
+  else if(v.state==='park'||v.state==='wait'||(v.state==='go'&&v.Ld>DOCKL+14)){
     const ay=(cy0+hl-3)/2,a=Math.min(ch*.72,20,Wd*.62);
     ctx.fillStyle=v.color===9&&!hide?'#3b3e47':'#fff';ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1.5;ctx.beginPath();
     ctx.moveTo(0,ay-a/2);ctx.lineTo(a*.46,ay);ctx.lineTo(a*.17,ay);ctx.lineTo(a*.17,ay+a/2);ctx.lineTo(-a*.17,ay+a/2);ctx.lineTo(-a*.17,ay);ctx.lineTo(-a*.46,ay);ctx.closePath();ctx.fill();ctx.stroke();
@@ -571,8 +725,33 @@ function drawVeh(v,hi){
   }
   if(hi){ctx.strokeStyle=`rgba(255,210,63,${.65+.35*Math.sin(S.t*8)})`;ctx.lineWidth=3.5;rr(ctx,-hw-4,-hl-4,Wd+8,L+8,10);ctx.stroke()}
   ctx.restore();
-  if(hide){const d=hl-cab/2-1;ctx.fillStyle='#fff';ctx.font='700 16px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x+Math.sin(v.a)*d,y-Math.cos(v.a)*d+1)}
+  if(hide&&!ROS){const d=hl-cab/2-1;ctx.fillStyle='#fff';ctx.font='700 16px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x+Math.sin(v.a)*d,y-Math.cos(v.a)*d+1)}
   if(v.state==='heli'){ctx.save();ctx.translate(x,y);ctx.rotate(S.t*28);ctx.fillStyle='rgba(30,32,38,.85)';rr(ctx,-34,-3,68,6,3);ctx.fill();rr(ctx,-3,-34,6,68,3);ctx.fill();ctx.restore();ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill()}
+}
+/* mode Rosace : flèche + capacité écrite sur le toit (chiffre blanc cerné de foncé, toujours à l'endroit) */
+const FC=[],FNT=n=>FC[n]||(FC[n]=`700 ${n}px Fredoka,sans-serif`);
+function arrowAt(ay,a,dark){
+  ctx.fillStyle=dark?'#3b3e47':'#fff';ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1.5;ctx.beginPath();
+  ctx.moveTo(0,ay-a/2);ctx.lineTo(a*.46,ay);ctx.lineTo(a*.17,ay);ctx.lineTo(a*.17,ay+a/2);ctx.lineTo(-a*.17,ay+a/2);ctx.lineTo(-a*.17,ay);ctx.lineTo(-a*.46,ay);ctx.closePath();ctx.fill();ctx.stroke();
+}
+function roofNum(t,y,fs,a){
+  ctx.save();ctx.translate(0,y);ctx.rotate(-a);ctx.font=FNT(Math.round(fs));ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.lineWidth=Math.max(3,fs*.24);ctx.strokeStyle='rgba(24,26,34,.92)';ctx.strokeText(t,0,fs*.06);ctx.fillStyle='#fff';ctx.fillText(t,0,fs*.06);ctx.restore();
+}
+function rosRoof(v,cab,cy0,ch,hl,Wd,hide){
+  let ay,a,ny,fs;
+  if(v.len===2){a=Math.min(cab*.6,Wd*.5,15);ay=-hl+cab/2+2;ny=(cy0+hl-3)/2;fs=Math.min(ch*.9,Wd*.62,19)}
+  else{a=Math.min(ch*.34,Wd*.56,17);ay=cy0+a/2+3;const r0=ay+a/2;ny=(r0+hl-3)/2+1;fs=Math.min((hl-3-r0)*.8,Wd*.72,23)}
+  arrowAt(ay,a,v.color===9&&!hide);
+  roofNum(hide?'?':v.cap,ny,fs,v.a);
+}
+/* au quai : places (petits véhicules) ou jauge (gros), et nombre de passagers qu'il reste à embarquer */
+function rosDock(v,col,Wd,cy0,ch){
+  const gw=Wd-10,gh=ch-4,gy=cy0+2;
+  if(v.cap>12){const f=v.load/v.cap;ctx.fillStyle='rgba(0,0,0,.28)';rr(ctx,-gw/2,gy,gw,gh,3);ctx.fill();if(f>0){ctx.fillStyle=SH(col,.15);rr(ctx,-gw/2,gy+gh*(1-f),gw,gh*f,3);ctx.fill()}}
+  else{const rows=v.cap/2,cs=Math.min((Wd-10)/2,(ch-4)/rows),r0=cs/2-.2,y0=cy0+(ch-rows*(cs+1.5))/2;
+    for(let i=0;i<v.cap;i++){const r=rows-1-Math.floor(i/2),c=i%2;ctx.fillStyle=i<v.load?SH(col,.3):'rgba(0,0,0,.28)';ctx.beginPath();ctx.arc(-cs/2-1+c*(cs+2),y0+r*(cs+1.5)+cs/2,r0,0,7);ctx.fill()}}
+  const n=v.cap-v.load;if(n>0)roofNum(n,gy+gh/2,v.cap>12?16:15,v.a);
 }
 function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bg,0,0);
@@ -580,9 +759,9 @@ function draw(){
   for(let i=0;i<CSL;i++){const c=S.loop[i];if(c<0)continue;const p=cellPos(i);let x=p.x,y=p.y,z=CS*p.k*(1+Math.max(0,S.pp[i]));const t=S.it[i];
     /* colonne qui arrive de sa file d'attente */
     if(t>=0){const e=t*t*(3-2*t);x=S.ix[i]+(x-S.ix[i])*e;y=S.iy[i]+(y-S.iy[i])*e;z=CS+(z-CS)*e}
-    crate(x,y,c,z)}
+    if(ROS)person(x+JX[i],y+JY[i],c,z*1.04);else crate(x,y,c,z)}
   const hide=[0,0];
-  for(const w of S.wh){const x=feedX(w.s,w.j);if(x<-10||x>430){hide[w.s]+=w.n;continue}for(let k=0;k<w.n;k++)crate(x,feedY(w.s?3-k:k),w.c,CS)}
+  for(const w of S.wh){const x=feedX(w.s,w.j);if(x<-10||x>430){hide[w.s]+=w.n;continue}for(let k=0;k<w.n;k++)if(ROS)person(x,feedY(w.s?3-k:k),w.c,CS);else crate(x,feedY(w.s?3-k:k),w.c,CS)}
   for(let s=0;s<2;s++)if(hide[s]){const x=s?394:26;ctx.fillStyle='#ffd23f';rr(ctx,x-22,RC.y-77,44,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.font='700 13px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+hide[s],x,RC.y-65.5)}
   drawSlots();
   for(const g of S.gar)drawGar(g);
@@ -591,7 +770,12 @@ function draw(){
   for(const v of S.veh)if(v.state==='park')drawVeh(v,hiOf(v)&&(!o||!blocker(v,o)));
   for(const v of S.veh)if(v.state==='dock'||v.state==='full')drawVeh(v,hiOf(v));
   for(const v of S.veh)if(v.state==='go'||v.state==='leave'||v.state==='heli')drawVeh(v,false);
-  for(const f of S.fly){const tx=slotX(f.v.slot),ty=DOCK_Y,t=Math.min(1,f.t);crate(f.x0+(tx-f.x0)*t,f.y0+(ty-f.y0)*t-Math.sin(Math.PI*t)*28,f.c,CS-4*t)}
+  if(ROS){
+    /* embarquement : chaque passager saute en trois petits bonds jusqu'au véhicule, puis rapetisse en y entrant */
+    for(const f of S.fly){const tx=slotX(f.v.slot),ty=DOCK_Y;if(f.t<0){person(f.x0,f.y0-Math.abs(Math.sin(f.t*9))*2,f.c,CS);continue}
+      const t=Math.min(1,f.t),e=t*(2-t);person(f.x0+(tx-f.x0)*e,f.y0+(ty-f.y0)*e-Math.abs(Math.sin(Math.PI*t*3))*9-Math.sin(Math.PI*t)*10,f.c,CS*(1-.45*t*t))}
+  }
+  else for(const f of S.fly){const tx=slotX(f.v.slot),ty=DOCK_Y,t=Math.min(1,f.t);crate(f.x0+(tx-f.x0)*t,f.y0+(ty-f.y0)*t-Math.sin(Math.PI*t)*28,f.c,CS-4*t)}
 }
 
 /* ---------- interface ---------- */
@@ -603,6 +787,8 @@ function fit(){
   sc=Math.min(r.width/W,r.height/H);dpr=Math.min(window.devicePixelRatio||1,2.5);
   cv.style.width=W*sc+'px';cv.style.height=H*sc+'px';
   cv.width=bg.width=Math.round(W*sc*dpr);cv.height=bg.height=Math.round(H*sc*dpr);drawBg();
+  /* bouton du mode de jeu : au centre de l'îlot de l'anneau */
+  const mb=$('modeb').style;mb.left=(r.width-W*sc)/2+RC.x*sc+'px';mb.top=(r.height-H*sc)/2+RC.y*sc+'px';
 }
 const ro=new ResizeObserver(fit);ro.observe(stage);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
@@ -655,11 +841,11 @@ function wheelModal(){
 
 /* ---------- victoire / défaite ---------- */
 function win(){
-  const g=gain(S.L);S.over=true;endSel();save.tokens+=g;save.stats.done++;save.stats.earned+=g;save.level=S.L+1;persist();arp([523,659,784,1046]);vib([40,60,40]);
+  const g=gain(S.L);S.over=true;endSel();save.tokens+=g;save.stats.done++;save.stats.earned+=g;if(ROS)save.ros.level=S.L+1;else save.level=S.L+1;persist();arp([523,659,784,1046]);vib([40,60,40]);
   setTimeout(()=>{
     let free=true;
     modal(`<h2>Niveau ${S.L} réussi !</h2><p class="gain">+${g} jetons</p><p>${fmt(save.stats.done)} niveau${save.stats.done>1?'x':''} réussi${save.stats.done>1?'s':''} · ${fmt(save.stats.earned)} jetons gagnés au total</p>${wheelHTML()}<div class="acts"><button class="big alt" data-a="sp" id="spb">Tourner la roue : gratuit</button><button class="big" data-a="nx">Niveau suivant</button></div>`,
-      {sp(){const c=free?0:50;free=false;spin(c,()=>{$('spb').textContent='Retourner : 50 jetons'})},nx(){if(!spinning){closeM();buildLevel(save.level)}}});
+      {sp(){const c=free?0:50;free=false;spin(c,()=>{$('spb').textContent='Retourner : 50 jetons'})},nx(){if(!spinning){closeM();buildLevel(curL())}}});
     $('wres').textContent='Un tour gratuit vous attend.';
   },650);
 }
@@ -667,7 +853,7 @@ function lose(){
   S.over=true;endSel();snd(160,.4,'sawtooth',.05);vib(120);
   const hasDock=cands('magnet').length>0,vipOk=!S.slots[0].v&&cands('vip').length>0,canUnl=S.unl<3;
   const lab=t=>save.inv[t]>0?`(${save.inv[t]} en stock)`:`(${PRICE[t]} jetons)`;
-  modal(`<h2>Quai saturé</h2><p>L’anneau est plein et aucune de ses caisses ne convient aux véhicules du quai. Utilisez un bonus ou recommencez cette partie.</p><div class="acts">`+
+  modal(`<h2>Quai saturé</h2><p>${ROS?'L’anneau est plein et aucun de ses passagers ne correspond aux véhicules du quai.':'L’anneau est plein et aucune de ses caisses ne convient aux véhicules du quai.'} Utilisez un bonus ou recommencez cette partie.</p><div class="acts">`+
     (hasDock?`<button class="big alt" data-a="mg">Aimant ${lab('magnet')}</button>`:'')+
     (vipOk?`<button class="big alt" data-a="vp">Place VIP ${lab('vip')}</button>`:'')+
     (canUnl?`<button class="big alt" data-a="ul">Ouvrir une place (${SLOTP[S.unl]} jetons)</button>`:'')+
@@ -676,20 +862,35 @@ function lose(){
 }
 function resumeLose(){S.over=false;S.loseT=-.5}
 
+/* ---------- mode de jeu : Classique / Rosace ---------- */
+const MICO={classic:'<svg viewBox="0 0 48 48"><rect x="4" y="5" width="40" height="38" rx="7" fill="#d3d6de"/><rect x="8" y="9" width="9" height="20" rx="3" fill="#e01b24"/><rect x="20" y="9" width="9" height="13" rx="3" fill="#1a62e0"/><rect x="32" y="9" width="9" height="27" rx="3" fill="#119944"/><rect x="8" y="32" width="21" height="8" rx="3" fill="#ffc400"/><rect x="20" y="25" width="9" height="5" rx="2" fill="#7d2ee0"/></svg>',
+  ros:'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#cdd1da" stroke="#fff" stroke-width="2"/><g fill="#e01b24"><rect x="21" y="4" width="6" height="13" rx="2"/></g><rect x="21" y="31" width="6" height="13" rx="2" fill="#1a62e0"/><rect x="4" y="21" width="13" height="6" rx="2" fill="#119944"/><rect x="31" y="21" width="13" height="6" rx="2" fill="#ffc400"/><g transform="rotate(45 24 24)"><rect x="21" y="5" width="6" height="11" rx="2" fill="#7d2ee0"/><rect x="21" y="32" width="6" height="11" rx="2" fill="#ff6a00"/><rect x="5" y="21" width="11" height="6" rx="2" fill="#00aed1"/><rect x="32" y="21" width="11" height="6" rx="2" fill="#ff5ccf"/></g><circle cx="24" cy="21.5" r="3.4" fill="#ffd23f" stroke="#a87a00" stroke-width="1.2"/><path d="M18.5 29.5c0-4 2.5-5 5.5-5s5.5 1 5.5 5z" fill="#ffd23f" stroke="#a87a00" stroke-width="1.2"/></svg>'};
+function modeUI(){const r=save.mode==='rosace',b=$('modeb');b.classList.toggle('ros',r);$('modei').innerHTML=r?MICO.ros:MICO.classic;$('model').textContent=r?'Rosace':'Classique';b.setAttribute('aria-label','Mode de jeu : '+(r?'Rosace':'Classique')+'. Changer de mode')}
+function setMode(m){if(m!=='rosace')m='classic';const ch=save.mode!==m;save.mode=m;persist();modeUI();if(ch||!S)buildLevel(curL())}
+function modeModal(){
+  if(!S||!M.hidden)return;endSel();
+  const r=save.mode==='rosace';
+  modal(`<h2>Mode de jeu</h2><p>Chaque mode a ses propres niveaux. Jetons et bonus sont communs.</p><div class="modes">
+  <button class="mcard${r?'':' on'}" data-a="cla" aria-pressed="${!r}">${MICO.classic}<b>Classique</b><small>Caisses et parking en grille</small><small>Niveau <b style="font-size:inherit;color:#b06a00">${fmt(save.level)}</b></small></button>
+  <button class="mcard${r?' on':''}" data-a="ros" aria-pressed="${r}">${MICO.ros}<b>Rosace</b><small>Passagers et parking en rond</small><small>Niveau <b style="font-size:inherit;color:#b06a00">${fmt(save.ros.level)}</b></small></button></div>
+  <div class="acts"><button class="big gray" data-a="x">Fermer</button></div>`,{cla(){closeM();setMode('classic')},ros(){closeM();setMode('rosace')},x:closeM});
+}
+
 /* ---------- réglages ---------- */
 function settings(){
   if(!S||!M.hidden)return;endSel();
   const L=S.L;
-  modal(`<h2>Réglages</h2><div class="info"><span>Niveau <b>${L}</b>${isHard(L)?' (difficile)':''}</span><span>Jetons <b>${fmt(save.tokens)}</b></span><span>Niveaux réussis <b>${fmt(save.stats.done)}</b></span><span>Jetons gagnés <b>${fmt(save.stats.earned)}</b></span><span>Gain du niveau <b>+${gain(L)}</b></span></div>
-  <div class="acts" style="margin-bottom:8px"><button class="big alt" data-a="wh">Roue de la chance</button></div><label class="row"><span>Son</span><input type="checkbox" id="o-s"${save.sound?' checked':''}></label><label class="row"><span>Vibrations</span><input type="checkbox" id="o-v"${save.vib?' checked':''}></label>
+  modal(`<h2>Réglages</h2><div class="info"><span>Mode <b>${ROS?'Rosace':'Classique'}</b></span><span>Niveau <b>${L}</b>${isHard(L)?' (difficile)':''}</span><span>Jetons <b>${fmt(save.tokens)}</b></span><span>Niveaux réussis <b>${fmt(save.stats.done)}</b></span><span>Jetons gagnés <b>${fmt(save.stats.earned)}</b></span><span>Gain du niveau <b>+${gain(L)}</b></span></div>
+  <div class="acts" style="margin-bottom:8px"><button class="big alt" data-a="md">Mode de jeu : ${ROS?'Rosace':'Classique'}</button><button class="big alt" data-a="wh">Roue de la chance</button></div><label class="row"><span>Son</span><input type="checkbox" id="o-s"${save.sound?' checked':''}></label><label class="row"><span>Vibrations</span><input type="checkbox" id="o-v"${save.vib?' checked':''}></label>
   <details><summary>Comment jouer</summary><ul>
   <li>Touchez un véhicule : il avance tout droit dans le sens de sa flèche. La voie doit être libre jusqu’au bord du parking. Certains véhicules sont de travers (15, 30, 45, 60 ou 75°) : leur voie de sortie est en biais.</li><li>Véhicules cachés (dès le niveau 5) : gris avec un « ? », leur couleur est inconnue. Elle apparaît dès que leur voie de sortie devient libre, par exemple quand vous faites partir le véhicule qui les bloque.</li><li>Garages : quand le véhicule garé devant un garage part, le suivant sort à sa place, souvent d’une autre couleur (le nombre restant est affiché sur le garage).</li>
   <li>Les caisses tournent sans arrêt sur l’anneau. Au passage de la sortie (en bas), elles montent dans les véhicules du quai de leur couleur. Plein, un véhicule part et libère sa place.</li><li>Capacités : petit 4 caisses (1 rangée), moyen 12, grand 20, très grand 32 (dès le niveau 10). Au quai, les gros véhicules affichent le nombre de caisses qu’il leur manque : ils devront attendre l’arrivée de leur couleur.</li><li>Les caisses arrivent par colonnes de 4 d’une seule couleur, en blocs de longueur variable (parfois 10 colonnes ou plus). Deux files d’attente arrivent des bords gauche et droit : on n’en voit que le début (compteurs jaunes). Les remplacements viennent d’abord de la file de gauche ; quand elle est vide, la file de droite prend le relais. Une colonne entièrement chargée dans les véhicules laisse un emplacement vide : il est rempli par la prochaine colonne en attente, quelle que soit sa couleur, quand il arrive en face du tapis de gauche (ou de droite quand celui de gauche est vide). Une colonne entamée garde sa place : choisissez bien les véhicules à mettre au quai.</li>
+  <li>Mode Rosace : les véhicules sont garés en rond, tournés vers l’extérieur (tout droit ou en diagonale). Un véhicule sort tout droit dans le sens de sa flèche si rien ne le bloque jusqu’au bord de la rosace, puis fait le tour pour rejoindre le quai. Le nombre écrit sur son toit est son nombre de places (4, 12, 20 ou 32) : il embarque les passagers de sa couleur. Ce mode a ses propres niveaux.</li>
   <li>Si le quai est complet, que le circuit est plein et qu’aucune caisse ne convient aux véhicules du quai, la partie est perdue.</li>
   <li>Aimant : attire les caisses de la couleur d’un véhicule du quai, depuis le circuit puis l’entrepôt, pour le remplir. Hélicoptère : sort n’importe quel véhicule, même bloqué. VIP : ouvre la place VIP pour un véhicule qui a la voie libre.</li>
   <li>Les places grises s’ouvrent avec des jetons, pour le niveau en cours. Chaque niveau réussi rapporte 100 jetons, puis 1 % de plus par niveau à partir du niveau 40 (101, 102, 103…), et un tour de roue gratuit. Un niveau sur 10 est un niveau difficile.</li></ul></details>
   <div class="acts"><button class="big alt" data-a="rs">Recommencer le niveau</button><button class="big red" data-a="rz">Réinitialiser la partie</button><button class="big gray" data-a="x">Fermer</button></div><p style="margin:10px 0 0;font-size:13px;color:#8a8f99">Version ${VER}</p>`,
-  {wh(){closeM();wheelModal()},rs(){closeM();buildLevel(S.L)},rz(){modal(`<h2>Tout effacer ?</h2><p>Retour au niveau 1 avec 300 jetons et 3 bonus de chaque.</p><div class="acts"><button class="big red" data-a="y">Oui, tout effacer</button><button class="big gray" data-a="n">Annuler</button></div>`,{y(){const k={sound:save.sound,vib:save.vib};save=Object.assign(JSON.parse(JSON.stringify(DEF)),k,{tut:true});persist();buildLevel(1)},n:closeM})},x:closeM});
+  {md(){closeM();modeModal()},wh(){closeM();wheelModal()},rs(){closeM();buildLevel(S.L)},rz(){modal(`<h2>Tout effacer ?</h2><p>Retour au niveau 1 avec 300 jetons et 3 bonus de chaque.</p><div class="acts"><button class="big red" data-a="y">Oui, tout effacer</button><button class="big gray" data-a="n">Annuler</button></div>`,{y(){const k={sound:save.sound,vib:save.vib,mode:save.mode};save=Object.assign(JSON.parse(JSON.stringify(DEF)),k,{tut:true});persist();buildLevel(1)},n:closeM})},x:closeM});
   $('o-s').onchange=e=>{save.sound=e.target.checked;persist()};
   $('o-v').onchange=e=>{save.vib=e.target.checked;persist()};
 }
@@ -720,14 +921,15 @@ $('b-vip').onclick=()=>useBonus('vip');
 $('b-spd').onclick=()=>{save.speed=save.speed===1?3:save.speed===3?5:save.speed===5?7:1;persist();toast('Vitesse ×'+save.speed,900)};
 $('bcancel').onclick=endSel;
 $('gear').onclick=settings;
+$('modeb').onclick=modeModal;
 
 let last=performance.now();
 function frame(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;if(S){if(M.hidden){const n=save.speed>5?3:save.speed>3?2:1;for(let i=0;i<n&&M.hidden;i++)update(dt/n)}draw()}requestAnimationFrame(frame)}
-function start(d){merge(d);fit();buildLevel(save.level);requestAnimationFrame(frame)}
+function start(d){merge(d);if(save.mode!=='rosace')save.mode='classic';fit();buildLevel(curL());requestAnimationFrame(frame)}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>save);
 if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
-window.__qe={get S(){return S},get dims(){return{GX,GY,CELL,COLS,ROWS}},dimsFor:dims,update,buildLevel,handleTap,solvable,gen,obstacles,blocker,footR,bodyR,hitR,get save(){return save}};
+window.__qe={get ROS(){return ROS},get rosc(){return{RCX,RCY,RPX,RCL}},setMode,modeModal,settings,paramsR,params,curL,get CELL(){return CELL},get S(){return S},get dims(){return{GX,GY,CELL,COLS,ROWS}},dimsFor:dims,update,buildLevel,handleTap,solvable,gen,obstacles,blocker,footR,bodyR,hitR,get save(){return save}};
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
