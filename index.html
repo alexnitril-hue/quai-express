@@ -121,7 +121,7 @@ let ROS=false,RCX=210,RCY=600,RPX=190,RCL=5,RZ=null;
 /* mode File : les passagers attendent en file dans un enclos (une forme par niveau) ; parking géant en diagonale, en gros blocs de couleur.
    Seule la rangée de tête (4 passagers d'une couleur au plus) embarque, dans le véhicule du quai de sa couleur arrivé le premier. */
 let FIL=false;
-const QSP=14,QLW=13.2,QBW=4*QLW+8,CAPF={2:4,3:8,4:12};
+const QSP=14,QLW=13.2,QBW=4*QLW+8,CAPF={2:4,3:8,4:12,5:16};
 const QSH=[
   ['cœur',t=>{const s=Math.sin(t);return[16*s*s*s,-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))]}],
   ['étoile',t=>{const r=1+.2*Math.cos(5*t);return[r*Math.sin(t),-r*Math.cos(t)]}],
@@ -201,7 +201,7 @@ const footR=(cx,cy,a,len,dg)=>dg?rect(cx,cy,a,vhl(len)+VM,VHW+VM):rect(cx,cy,a,l
 const corrR=(cx,cy,a)=>rect(cx+Math.sin(a)*CORR,cy-Math.cos(a)*CORR,a,CORR,VHW);
 const KEY='quaiexpress.v1';
 /* numéro de version affiché dans les réglages (même numéro que le cache hors ligne) */
-const VER='25';
+const VER='26';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
 const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0},mode:'classic',ros:{level:1,tut:false},fil:{level:1,tut:false}};
@@ -309,11 +309,17 @@ function genRos(R,P){
 /* mode File : réglages du mode classique pour la file ; parking plus grand ; 2 couleurs au début, une de plus tous les 3 niveaux */
 function paramsF(L){const P=params(L),h=isHard(L)?1:0;P.gar=0;P.picks=1;
   P.nCol=Math.min(2+Math.floor((L-1)/3)+h,8);
-  P.sizes=L<4?[[2,4],[3,5]]:[[2,4],[3,5],[4,2]];
+  /* gros véhicules : 12 places dès le niveau 2, 16 places dès le niveau 4 */
+  P.sizes=L<2?[[2,4],[3,5]]:L<4?[[2,3],[3,5],[4,3]]:[[2,3],[3,4],[4,4],[5,2+h]];
   P.myst=L<6?0:Math.min(.05+.006*L+h*.08,.45);P.gap=.05;
+  /* file mélangée : plus de véhicules entremêlés (K) et blocs de couleur plus courts (big) */
+  P.K=L<2?1:L<3?2:L<20?3:4;P.big=L<2?3:L<3?1:L<8?.55:Math.max(.35,.7-L*.01)-h*.3;
+  /* parking bloquant : blocs de bs cases, chacun dans l'une des deux diagonales (0 = une seule diagonale) */
+  P.one=L<2?0:Math.min(.6+L*.02,.85);
   return P}
 /* parking géant : allées parallèles en diagonale (45° ou 135°), véhicules collés pare-chocs contre pare-chocs.
    Dans chaque allée, ceux du début regardent vers le début et ceux de la fin vers la fin : jamais deux véhicules face à face, toujours une sortie.
+   Dès le niveau 2, la plupart des allées regardent toutes du même côté : il faut dégager les véhicules de devant (ils vont au quai) pour atteindre ceux du fond.
    On renvoie l'ordre inverse d'un ordre de sortie possible (comme genRos) */
 function genFil(R,P){
   const a0=R()<.5?Math.PI/4:3*Math.PI/4,ux=Math.sin(a0),uy=-Math.cos(a0),nx=-uy,ny=ux,cx=COLS/2,cy=ROWS/2,ls=2*(VHW+VM)+.04,dg=Math.hypot(COLS,ROWS)/2,all=[];
@@ -328,7 +334,8 @@ function genFil(R,P){
       if(!put){s+=.25;continue}
       lane.push(put);s=put.c+put.hl+.04;
     }
-    const m=R()*(lane.length+1)|0;
+    /* parking bloquant : le plus souvent toute l'allée regarde du même côté (un seul véhicule libre par allée), sinon elle est coupée en deux */
+    const m=R()<P.one?(R()<.5?0:lane.length):R()*(lane.length+1)|0;
     lane.forEach((q,i)=>{const a=i<m?a0+Math.PI:a0;all.push({len:q.len,ang:a,cx:q.x,cy:q.y,dg:true,dir:4,head:null,b:bodyR(q.x,q.y,a,q.len),cr:corrR(q.x,q.y,a),bk:0})});
   }
   const rem=all.slice(),ord=[];
@@ -434,8 +441,9 @@ function gen(L){
     /* couleurs inégales : certaines couleurs ont beaucoup de véhicules, d'où de longs blocs de caisses */
     if(FIL){
       /* mode File : gros blocs de couleur, chaque véhicule prend la couleur du centre de zone le plus proche (zones de tailles inégales) */
-      const sd=[...Array(P.nCol)].map(()=>[R()*COLS,R()*ROWS,.6+R()*.8]);
-      order.forEach(v=>{let b=0,bd=1e9;sd.forEach((q,i)=>{const d=Math.hypot(v.cx-q[0],v.cy-q[1])/q[2];if(d<bd){bd=d;b=i}});v.color=b});
+      /* dès le niveau 3, chaque couleur a 2 zones (3 dès le niveau 10) : les allées traversent plusieurs couleurs */
+      const nz=L<3?1:L<10?2:3,sd=[...Array(P.nCol*nz)].map((_,i)=>[R()*COLS,R()*ROWS,.6+R()*.8,i%P.nCol]);
+      order.forEach(v=>{let b=0,bd=1e9;sd.forEach(q=>{const d=Math.hypot(v.cx-q[0],v.cy-q[1])/q[2];if(d<bd){bd=d;b=q[3]}});v.color=b});
     }else{
     const cw=[...Array(P.nCol)].map(()=>[0,.25+R()*R()*3]).map((w,i)=>[i,w[1]]),cols=order.map((_,i)=>i<P.nCol?i:pick(cw,R));
     for(let i=cols.length-1;i>0;i--){const j=R()*(i+1)|0;[cols[i],cols[j]]=[cols[j],cols[i]]}
@@ -1019,7 +1027,7 @@ function settings(){
   <li>Touchez un véhicule : il avance tout droit dans le sens de sa flèche. La voie doit être libre jusqu’au bord du parking. Certains véhicules sont de travers (15, 30, 45, 60 ou 75°) : leur voie de sortie est en biais.</li><li>Véhicules cachés (dès le niveau 5) : gris avec un « ? », leur couleur est inconnue. Elle apparaît dès que leur voie de sortie devient libre, par exemple quand vous faites partir le véhicule qui les bloque.</li><li>Garages : quand le véhicule garé devant un garage part, le suivant sort à sa place, souvent d’une autre couleur (le nombre restant est affiché sur le garage).</li>
   <li>Les caisses tournent sans arrêt sur l’anneau. Au passage de la sortie (en bas), elles montent dans les véhicules du quai de leur couleur. Plein, un véhicule part et libère sa place.</li><li>Capacités : petit 4 caisses (1 rangée), moyen 12, grand 20, très grand 32 (dès le niveau 10). Au quai, les gros véhicules affichent le nombre de caisses qu’il leur manque : ils devront attendre l’arrivée de leur couleur.</li><li>Les caisses arrivent par colonnes de 4 d’une seule couleur, en blocs de longueur variable (parfois 10 colonnes ou plus). Deux files d’attente arrivent des bords gauche et droit : on n’en voit que le début (compteurs jaunes). Les remplacements viennent d’abord de la file de gauche ; quand elle est vide, la file de droite prend le relais. Une colonne entièrement chargée dans les véhicules laisse un emplacement vide : il est rempli par la prochaine colonne en attente, quelle que soit sa couleur, quand il arrive en face du tapis de gauche (ou de droite quand celui de gauche est vide). Une colonne entamée garde sa place : choisissez bien les véhicules à mettre au quai.</li>
   <li>Mode Rosace : les véhicules sont garés en rond, tournés vers l’extérieur (tout droit ou en diagonale). Un véhicule sort tout droit dans le sens de sa flèche si rien ne le bloque jusqu’au bord de la rosace, puis fait le tour pour rejoindre le quai. Le nombre écrit sur son toit est son nombre de places (4, 12, 20 ou 32) : il embarque les passagers de sa couleur. Ce mode a ses propres niveaux.</li>
-  <li>Mode File : les passagers attendent en file dans un enclos qui change de forme à chaque niveau (cœur, étoile, ovale, fleur, trèfle, goutte, carré, fer à cheval). Seule la rangée de tête monte, dans le véhicule du quai de sa couleur arrivé le premier ; la file avance quand la rangée de tête est vide. Le parking est géant : véhicules en diagonale, en gros blocs de couleur, qui sortent dans le sens de leur flèche. Places : petit 4, moyen 8, grand 12. Sous chaque véhicule du quai, une jauge indique son remplissage en %. Ce mode a ses propres niveaux.</li>
+  <li>Mode File : les passagers attendent en file dans un enclos qui change de forme à chaque niveau (cœur, étoile, ovale, fleur, trèfle, goutte, carré, fer à cheval). Seule la rangée de tête monte, dans le véhicule du quai de sa couleur arrivé le premier ; la file avance quand la rangée de tête est vide. Le parking est géant : véhicules en diagonale, en gros blocs de couleur, qui sortent dans le sens de leur flèche. Places : petit 4, moyen 8, grand 12, très grand 16. Dès le niveau 2, dans la plupart des allées tous les véhicules regardent du même côté : pour atteindre celui du fond, il faut d’abord sortir ceux de devant, et chaque véhicule sorti prend une place au quai. Les couleurs de la file sont de plus en plus mélangées : anticipez les prochaines. Sous chaque véhicule du quai, une jauge indique son remplissage en %. Ce mode a ses propres niveaux.</li>
   <li>Si le quai est complet, que le circuit est plein et qu’aucune caisse ne convient aux véhicules du quai, la partie est perdue.</li>
   <li>Aimant : attire les caisses de la couleur d’un véhicule du quai, depuis le circuit puis l’entrepôt, pour le remplir. Hélicoptère : sort n’importe quel véhicule, même bloqué. VIP : ouvre la place VIP pour un véhicule qui a la voie libre.</li>
   <li>Les places grises s’ouvrent avec des jetons, pour le niveau en cours. Chaque niveau réussi rapporte 100 jetons, puis 1 % de plus par niveau à partir du niveau 40 (101, 102, 103…), et un tour de roue gratuit. Un niveau sur 10 est un niveau difficile.</li></ul></details>
