@@ -79,17 +79,17 @@ details li{margin:6px 0}
 #modeb i{width:25px;height:25px;border-radius:50%;background:#fff;display:grid;place-items:center;flex:none}
 #modeb svg{width:21px;height:21px}
 #modeb:active{transform:translate(-50%,calc(2px - 50%));box-shadow:0 1px 0 #24479a}
-#modeb.ros{background:#8e5bd8;box-shadow:0 3px 0 #5e3a99}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 16px}
+#modeb.ros{background:#8e5bd8;box-shadow:0 3px 0 #5e3a99}#modeb.fil{background:#e0457b;box-shadow:0 3px 0 #9c2a52}
+.modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 16px}
 .mcard{position:relative;border:3px solid #e1e4ea;border-radius:20px;background:#f4f5f8;padding:12px 6px 12px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:0 4px 0 #cfd3db}
-.mcard svg{width:92px;height:92px;margin-bottom:4px}
-.mcard b{font-size:21px;line-height:1.1}
-.mcard small{color:#6b7080;font-weight:500;font-size:13.5px;line-height:1.2}
+.mcard svg{width:64px;height:64px;margin-bottom:4px}
+.mcard b{font-size:18px;line-height:1.1}
+.mcard small{color:#6b7080;font-weight:500;font-size:12px;line-height:1.2}
 .mcard:active{transform:translateY(2px);box-shadow:0 2px 0 #cfd3db}
 .mcard.on{border-color:#34b56a;background:#eafaf0;box-shadow:0 4px 0 #22834a}
 .mcard.on::after{content:'✓';position:absolute;top:-11px;right:-9px;width:28px;height:28px;border-radius:50%;background:#34b56a;color:#fff;font-size:17px;line-height:28px;border:2px solid #fff}
 .mcard[data-a=ros].on{border-color:#8e5bd8;background:#f3ecfd;box-shadow:0 4px 0 #5e3a99}
-.mcard[data-a=ros].on::after{background:#8e5bd8}
+.mcard[data-a=ros].on::after{background:#8e5bd8}.mcard[data-a=fil].on{border-color:#e0457b;background:#fdeef3;box-shadow:0 4px 0 #9c2a52}.mcard[data-a=fil].on::after{background:#e0457b}
 @media (prefers-reduced-motion:reduce){#wheel{transition-duration:.01s}#toast{transition:none}}
 </style>
 </head>
@@ -118,6 +118,49 @@ const HEAD={x:210};
 let H=830,COLS=9,ROWS=11,CELL=42,GX=21,GY=362;
 /* mode Rosace : parking circulaire (centre RCX,RCY ; rayon RPX en px, RCL en cases), véhicules tournés vers l'extérieur, passagers au lieu de caisses */
 let ROS=false,RCX=210,RCY=600,RPX=190,RCL=5,RZ=null;
+/* mode File : les passagers attendent en file dans un enclos (une forme par niveau) ; parking géant en diagonale, en gros blocs de couleur.
+   Seule la rangée de tête (4 passagers d'une couleur au plus) embarque, dans le véhicule du quai de sa couleur arrivé le premier. */
+let FIL=false;
+const QSP=14,QLW=13.2,QBW=4*QLW+8,CAPF={2:4,3:8,4:12};
+const QSH=[
+  ['cœur',t=>{const s=Math.sin(t);return[16*s*s*s,-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))]}],
+  ['étoile',t=>{const r=1+.2*Math.cos(5*t);return[r*Math.sin(t),-r*Math.cos(t)]}],
+  ['ovale',t=>[Math.sin(t),-Math.cos(t)]],
+  ['fleur',t=>{const r=1+.13*Math.cos(6*t);return[r*Math.sin(t),-r*Math.cos(t)]}],
+  ['trèfle',t=>{const r=1+.2*Math.cos(3*t);return[r*Math.sin(t),-r*Math.cos(t)]}],
+  ['goutte',t=>[Math.sin(t)*(1-Math.cos(t))/2,-Math.cos(t)]],
+  ['carré',t=>{const s=Math.sin(t),c=Math.cos(t);return[Math.sign(s)*Math.pow(Math.abs(s),.35),-Math.sign(c)*Math.pow(Math.abs(c),.35)]}],
+  ['fer à cheval',null]];
+/* chemin de la file (ligne médiane de l'enclos) : entrée hors de l'écran, tour de la forme, sortie en bas au centre vers le quai.
+   T = longueur totale, dv = distance où la file devient visible, ent = point d'entrée visible */
+function qPathOf(L){
+  const sh=QSH[(L-1)%QSH.length],P=[];let O=null;
+  if(sh[1]){
+    const N=240,pts=[];for(let i=0;i<N;i++)pts.push(sh[1](i/N*2*Math.PI));
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const p of pts){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])}
+    const Q=pts.map(p=>[52+(p[0]-x0)*316/(x1-x0),38+(p[1]-y0)*194/(y1-y0)]);
+    /* entrée par la droite, à hauteur du point le plus à droite de la moitié basse (le bord y est vertical) */
+    let j=N/4;for(let i=N/4;i<=N*17/36;i++)if(Q[i][0]>Q[j][0]+.01)j=i;
+    P.push([W+40,Q[j][1]]);for(let i=j;i>=-N/2;i--)P.push(Q[(i+N)%N]);P.push([210,292]);O=Q;
+  }else{
+    /* fer à cheval : entrée à gauche en bas, montée, arc par le haut, descente à droite, retour au centre */
+    P.push([-40,258],[72,258]);for(let y=240;y>=128;y-=16)P.push([72,y]);
+    for(let i=1;i<=32;i++){const a=Math.PI+Math.PI*i/32;P.push([210+138*Math.cos(a),128+90*Math.sin(a)])}
+    for(let y=144;y<=190;y+=16)P.push([348,y]);
+    for(let i=1;i<=14;i++){const a=i/14*Math.PI/2;P.push([210+138*Math.cos(a),190+60*Math.sin(a)])}
+    P.push([210,292]);
+  }
+  const C=[0];for(let i=1;i<P.length;i++)C.push(C[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  const QP={n:sh[0],P,O,C,T:C[C.length-1],dv:0,ent:null};
+  for(let d=0;d<QP.T;d+=2){const q=qAt(QP,d);if(q.x>=4&&q.x<=W-4){QP.dv=d;QP.ent=q;break}}
+  return QP;
+}
+function qAt(QP,d){const P=QP.P,C=QP.C;d=Math.max(0,Math.min(QP.T,d));let lo=1,hi=C.length-1;while(lo<hi){const m=(lo+hi)>>1;if(C[m]<d)lo=m+1;else hi=m}const s=C[lo]-C[lo-1],t=s?(d-C[lo-1])/s:0;return{x:P[lo-1][0]+(P[lo][0]-P[lo-1][0])*t,y:P[lo-1][1]+(P[lo][1]-P[lo-1][1])*t}}
+/* point et normale d'une rangée de la file (4 places de front) */
+function qRow(d){const QP=S.qp,p=qAt(QP,d),a=qAt(QP,d-3),b=qAt(QP,d+3),tx=b.x-a.x,ty=b.y-a.y,l=Math.hypot(tx,ty)||1;return{x:p.x,y:p.y,nx:-ty/l*QLW,ny:tx/l*QLW}}
+function qPos(d,k){const r=qRow(d),o=k-1.5;return{x:r.x+r.nx*o,y:r.y+r.ny*o}}
+/* taille du parking géant (cases) : 10 au niveau 1, puis +1 tous les 2 niveaux jusqu'à 16 (18 dès le niveau 25) */
+const filC=L=>Math.min(10+((L-1)>>1),L<25?16:18);
 /* RZ : cadrage de la rosace générée (centre et rayon réellement occupés, en cases) : on zoome pour qu'elle remplisse le parking */
 function rosFrame(veh){
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const cs=[];
@@ -128,7 +171,8 @@ function rosFrame(veh){
 /* rayon de la rosace en cases : plus il est grand, plus les véhicules sont petits et nombreux */
 const rosR=L=>L<4?4:L<8?4.6:L<15?5.2:L<30?5.8:L<60?6.3:6.8;
 /* le parking s'agrandit avec les niveaux : 9×11, 10×12 (niv. 15), 11×13 (niv. 30), 12×14 (niv. 100) */
-function dims(L){if(ROS){const hz=H-GY0-4;RCL=rosR(L);RPX=Math.min(196,hz/2-8);CELL=RPX/(RZ?RZ.r:RCL);COLS=ROWS=2*RCL;RCX=W/2;RCY=GY0+4+hz/2;GX=RCX-(RZ?RZ.x:RCL)*CELL;GY=RCY-(RZ?RZ.y:RCL)*CELL;return}
+function dims(L){if(FIL){const hz=H-GY0-4,c=filC(L);COLS=c;ROWS=c+1;CELL=Math.min(412/COLS,hz/ROWS);GX=(W-COLS*CELL)/2;GY=GY0+(hz-ROWS*CELL)/2;return}
+if(ROS){const hz=H-GY0-4;RCL=rosR(L);RPX=Math.min(196,hz/2-8);CELL=RPX/(RZ?RZ.r:RCL);COLS=ROWS=2*RCL;RCX=W/2;RCY=GY0+4+hz/2;GX=RCX-(RZ?RZ.x:RCL)*CELL;GY=RCY-(RZ?RZ.y:RCL)*CELL;return}
 const t=L<15?0:L<30?1:L<100?2:3;COLS=9+t;ROWS=10+t;CELL=Math.min(412/COLS,(H-GY0-4)/ROWS);GX=(W-COLS*CELL)/2;GY=GY0+(H-GY0-4-ROWS*CELL)/2}
 const COLORS=['#e01b24','#1a62e0','#119944','#ffc400','#7d2ee0','#ff6a00','#ff5ccf','#00aed1','#7f4a1e','#f6f6f6','#7cc400'];
 const CN=['rouge','bleue','verte','jaune','violette','orange','rose','cyan','marron','blanche','citron'];
@@ -157,14 +201,14 @@ const footR=(cx,cy,a,len,dg)=>dg?rect(cx,cy,a,vhl(len)+VM,VHW+VM):rect(cx,cy,a,l
 const corrR=(cx,cy,a)=>rect(cx+Math.sin(a)*CORR,cy-Math.cos(a)*CORR,a,CORR,VHW);
 const KEY='quaiexpress.v1';
 /* numéro de version affiché dans les réglages (même numéro que le cache hors ligne) */
-const VER='23';
+const VER='24';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
-const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0},mode:'classic',ros:{level:1,tut:false}};
+const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0},mode:'classic',ros:{level:1,tut:false},fil:{level:1,tut:false}};
 let save=JSON.parse(JSON.stringify(DEF));
-function merge(s){if(s&&s.level>0){save=Object.assign({},save,s,{inv:Object.assign({},save.inv,s.inv),stats:s.stats||{done:s.level-1,earned:0},ros:Object.assign({},DEF.ros,save.ros,s.ros)})}}
+function merge(s){if(s&&s.level>0){save=Object.assign({},save,s,{inv:Object.assign({},save.inv,s.inv),stats:s.stats||{done:s.level-1,earned:0},ros:Object.assign({},DEF.ros,save.ros,s.ros),fil:Object.assign({},DEF.fil,save.fil,s.fil)})}}
 try{merge(JSON.parse(localStorage.getItem(KEY)||'null'))}catch(e){}
-if(save.mode!=='rosace')save.mode='classic';
+if(!['classic','rosace','file'].includes(save.mode))save.mode='classic';
 if(save.fast&&save.speed===1)save.speed=3;delete save.fast;if(![1,3,5,7].includes(save.speed))save.speed=1;
 let S=null,sc=1,dpr=1,wrot=0,spinning=false,toastT=0;
 
@@ -262,6 +306,44 @@ function genRos(R,P){
   }
   return ord.reverse();
 }
+/* mode File : réglages du mode classique pour la file ; parking plus grand ; 2 couleurs au début, une de plus tous les 3 niveaux */
+function paramsF(L){const P=params(L),h=isHard(L)?1:0;P.gar=0;P.picks=1;
+  P.nCol=Math.min(2+Math.floor((L-1)/3)+h,8);
+  P.sizes=L<4?[[2,4],[3,5]]:[[2,4],[3,5],[4,2]];
+  P.myst=L<6?0:Math.min(.05+.006*L+h*.08,.45);P.gap=.05;
+  return P}
+/* parking géant : allées parallèles en diagonale (45° ou 135°), véhicules collés pare-chocs contre pare-chocs.
+   Dans chaque allée, ceux du début regardent vers le début et ceux de la fin vers la fin : jamais deux véhicules face à face, toujours une sortie.
+   On renvoie l'ordre inverse d'un ordre de sortie possible (comme genRos) */
+function genFil(R,P){
+  const a0=R()<.5?Math.PI/4:3*Math.PI/4,ux=Math.sin(a0),uy=-Math.cos(a0),nx=-uy,ny=ux,cx=COLS/2,cy=ROWS/2,ls=2*(VHW+VM)+.04,dg=Math.hypot(COLS,ROWS)/2,all=[];
+  const inb=f=>{for(const a of [-1,1])for(const b of [-1,1]){const x=f.cx+f.ux*f.hl*a-f.uy*f.hw*b,y=f.cy+f.uy*f.hl*a+f.ux*f.hw*b;if(x<.04||y<.04||x>COLS-.04||y>ROWS-.04)return false}return true};
+  const K=Math.ceil(dg/ls);
+  for(let k=-K;k<=K;k++){
+    const o=k*ls,lane=[];let s=-dg;
+    while(s<dg){
+      if(R()<P.gap){s+=.6+R()*1.2;continue}
+      const L0=pick(P.sizes,R);let put=null;
+      for(let len=L0;len>=2&&!put;len--){const hl=vhl(len)+VM,c=s+hl,x=cx+nx*o+ux*c,y=cy+ny*o+uy*c;if(inb(footR(x,y,a0,len,true)))put={len,c,x,y,hl}}
+      if(!put){s+=.25;continue}
+      lane.push(put);s=put.c+put.hl+.04;
+    }
+    const m=R()*(lane.length+1)|0;
+    lane.forEach((q,i)=>{const a=i<m?a0+Math.PI:a0;all.push({len:q.len,ang:a,cx:q.x,cy:q.y,dg:true,dir:4,head:null,b:bodyR(q.x,q.y,a,q.len),cr:corrR(q.x,q.y,a),bk:0})});
+  }
+  const rem=all.slice(),ord=[];
+  while(rem.length){const fr=rem.filter(it=>rem.every(o=>o===it||!hitR(it.cr,o.b)));if(!fr.length){rem.pop();continue}const it=fr[R()*fr.length|0];ord.push(it);rem.splice(rem.indexOf(it),1)}
+  return ord.reverse();
+}
+/* mode File : une solution existe avec 4 places de quai si, en amenant les véhicules dans l'ordre de sortie,
+   la rangée de tête trouve toujours un véhicule de sa couleur au quai (le premier arrivé) */
+function solvableF(order,q,slots){const rem=q.map(w=>w.n),dock=[];let h=0,nx=0;
+  for(;;){while(h<q.length&&!rem[h])h++;
+    if(h>=q.length)return true;
+    const v=dock.find(d=>d.c===q[h].c);
+    if(v){const t=Math.min(rem[h],v.n);rem[h]-=t;v.n-=t;if(!v.n)dock.splice(dock.indexOf(v),1);continue}
+    if(dock.length<slots&&nx<order.length){dock.push({c:order[nx].color,n:order[nx].cap});nx++;continue}
+    return false}}
 /* ---------- génération : chaque véhicule posé doit avoir la voie libre parmi ceux posés avant lui ---------- */
 function genParking(R,P){
   const placed=[],fps=[],obs=[];
@@ -340,21 +422,26 @@ function solvable(order,q,slots){
 }
 function mkVeh(id,len,dir,head,an){const a=an?an.ang:ANG(dir);return{id,len,cap:CAP[len],dir,head,ang:a,cx:an?an.cx:0,cy:an?an.cy:0,color:0,state:'park',load:0,inc:0,myst:false,rev:false,x:0,y:0,a,ta:a,Ld:(len-.42)*CELL,Wd:Math.min(CELL-6,.86*CELL),path:null,pi:0,slot:-1,shake:0,pop:0,bump:null,dockT:0,wait:0}}
 function gen(L){
-  const P=ROS?paramsR(L):params(L);let last=null,best=null,bs=-1,found=0;
+  const P=FIL?paramsF(L):ROS?paramsR(L):params(L);let last=null,best=null,bs=-1,found=0;
   for(let at=0;at<40&&found<P.picks;at++){
-    const R=rng(L*7919+at*104729+17+(ROS?524287:0)),placed=ROS?genRos(R,P):genParking(R,P),veh=[],gar=[],order=[];
+    const R=rng(L*7919+at*104729+17+(ROS?524287:0)+(FIL?131071:0)),placed=FIL?genFil(R,P):ROS?genRos(R,P):genParking(R,P),veh=[],gar=[],order=[];
     for(let i=placed.length-1;i>=0;i--){
       const it=placed[i];
       if(it.g){const g={cell:it.cell,dir:it.dir,q:[],t:1};for(let k=0;k<it.m;k++){const v=mkVeh(veh.length,3,it.dir,it.head);v.state='wait';g.q.push(v);veh.push(v);order.push(v)}gar.push(g)}
-      else{const v=mkVeh(veh.length,it.len,it.dir,it.head,it.dg?it:null);v.myst=R()<P.myst;veh.push(v);order.push(v)}
+      else{const v=mkVeh(veh.length,it.len,it.dir,it.head,it.dg?it:null);if(FIL)v.cap=CAPF[it.len];v.myst=R()<P.myst;veh.push(v);order.push(v)}
     }
     if(order.length<4)continue;
     /* couleurs inégales : certaines couleurs ont beaucoup de véhicules, d'où de longs blocs de caisses */
+    if(FIL){
+      /* mode File : gros blocs de couleur, chaque véhicule prend la couleur du centre de zone le plus proche (zones de tailles inégales) */
+      const sd=[...Array(P.nCol)].map(()=>[R()*COLS,R()*ROWS,.6+R()*.8]);
+      order.forEach(v=>{let b=0,bd=1e9;sd.forEach((q,i)=>{const d=Math.hypot(v.cx-q[0],v.cy-q[1])/q[2];if(d<bd){bd=d;b=i}});v.color=b});
+    }else{
     const cw=[...Array(P.nCol)].map(()=>[0,.25+R()*R()*3]).map((w,i)=>[i,w[1]]),cols=order.map((_,i)=>i<P.nCol?i:pick(cw,R));
     for(let i=cols.length-1;i>0;i--){const j=R()*(i+1)|0;[cols[i],cols[j]]=[cols[j],cols[i]]}
-    order.forEach((v,i)=>v.color=cols[i]);
+    order.forEach((v,i)=>v.color=cols[i]);}
     let lv=null;
-    for(let K=P.K;K>1&&!lv;K--)for(let qa=0;qa<25;qa++){const q=genQueue(order,K,R,qa<20?P.big:0);if(solvable(order,q,4)){lv={veh,gar,order,q};break}}
+    for(let K=P.K;K>1&&!lv;K--)for(let qa=0;qa<25;qa++){const q=genQueue(order,K,R,qa<20?P.big:0);if(FIL?solvableF(order,q,4):solvable(order,q,4)){lv={veh,gar,order,q};break}}
     if(!lv){last={veh,gar,order,q:genQueue(order,1,R,0)};continue}
     if(P.picks===1)return lv;
     found++;const sc=score(placed,lv);if(sc>bs){bs=sc;best=lv}
@@ -392,10 +479,10 @@ function crossed(a,b,X){return(a<X&&b>=X)||(a<X+PLEN&&b>=X+PLEN)}
 function slotX(i){return SLX+i*SLW+25}
 function parkPos(v){if(v.dir<4){v.cx=v.head[0]+.5-D[v.dir][0]*(v.len-1)/2;v.cy=v.head[1]+.5-D[v.dir][1]*(v.len-1)/2}v.x=GX+v.cx*CELL;v.y=GY+v.cy*CELL}
 /* niveau en cours du mode choisi (le mode Rosace a sa propre progression) */
-const curL=()=>save.mode==='rosace'?save.ros.level:save.level;
+const curL=()=>save.mode==='rosace'?save.ros.level:save.mode==='file'?save.fil.level:save.level;
 function buildLevel(L){
-  ROS=save.mode==='rosace';RZ=null;
-  dims(L);const lv=gen(L);
+  ROS=save.mode==='rosace';FIL=save.mode==='file';RZ=null;
+  dims(L);const lv=gen(L),q0=lv.q;if(FIL)lv.q=[];
   if(ROS){RZ=rosFrame(lv.veh);dims(L);for(const v of lv.veh){v.Ld=pL(v);v.Wd=pW(v)}}
   const n=Math.min(NC,lv.q.length),loop=new Int8Array(CSL).fill(-1);
   for(let k=0;k<n;k++){const w=lv.q[k],c=NC-1-k;for(let j=0;j<w.n;j++)loop[c*4+j]=w.c}
@@ -405,11 +492,13 @@ function buildLevel(L){
   const rk=[0,0],wh=rest.map((w,i)=>{const s=i<m?0:1;return{c:w.c,n:w.n,s,j:rk[s]++}});
   S={L,veh:lv.veh,gar:lv.gar,order:lv.order,loop,wh,pp:new Float32Array(CSL),it:new Float32Array(CSL).fill(-1),ix:new Float32Array(CSL),iy:new Float32Array(CSL),off:0,fly:[],
      slots:[{vip:1,open:0,lock:0,v:null},...[0,0,0,0].map(()=>({vip:0,open:1,lock:0,v:null})),...[0,0,0].map(()=>({vip:0,open:0,lock:1,v:null}))],
-     unl:0,t:0,over:false,loseT:0,sel:null};
+     unl:0,t:0,over:false,loseT:0,sel:null,q:null,qp:null,bt:0};
+  if(FIL){S.qp=qPathOf(L);S.q=q0.map((w,r)=>({c:w.c,n:w.n,d:S.qp.T-QSP*.5-r*QSP}))}
   S.veh.forEach(parkPos);
   endSel();closeM();ui();drawBg();
   if(isHard(L))toast('Niveau difficile !',1800);
-  if(ROS){if(L===1&&!save.ros.tut){save.ros.tut=true;persist();toast('Mode Rosace : touchez un véhicule dont la route est libre jusqu’au bord. Le nombre sur son toit = ses places : il embarque les passagers de sa couleur.',6000)}}
+  if(FIL){if(L===1&&!save.fil.tut){save.fil.tut=true;persist();toast('Mode File : seuls les passagers en tête de file montent. Faites venir au quai un véhicule de leur couleur (le nombre sur son toit = ses places).',6000)}}
+  else if(ROS){if(L===1&&!save.ros.tut){save.ros.tut=true;persist();toast('Mode Rosace : touchez un véhicule dont la route est libre jusqu’au bord. Le nombre sur son toit = ses places : il embarque les passagers de sa couleur.',6000)}}
   else if(L===1&&!save.tut){save.tut=true;persist();toast('Touchez un véhicule dont la route est libre : il rejoint le quai et charge les caisses de sa couleur.',5000)}
   modeUI();
 }
@@ -430,7 +519,7 @@ function refill(c){
   const w=S.wh.shift(),x=Math.min(Math.max(feedX(w.s,w.j),6),414);
   for(let k=0;k<w.n;k++){const i=c*4+(w.s?3-k:k);S.loop[i]=w.c;S.it[i]=0;S.ix[i]=x;S.iy[i]=feedY(w.s?3-k:k)}
 }
-function stuck(){const has=new Array(COLORS.length).fill(0);let empty=0;for(let c=0;c<NC;c++){let e=1;for(let k=0;k<4;k++){const x=S.loop[c*4+k];if(x>=0){e=0;has[x]=1}}empty+=e}return(!empty||!S.wh.length)&&!S.veh.some(v=>v.state==='dock'&&need(v)>0&&has[v.color])}
+function stuck(){if(FIL){const h=S.q[0];return!!h&&!S.veh.some(v=>v.state==='dock'&&need(v)>0&&v.color===h.c)}const has=new Array(COLORS.length).fill(0);let empty=0;for(let c=0;c<NC;c++){let e=1;for(let k=0;k<4;k++){const x=S.loop[c*4+k];if(x>=0){e=0;has[x]=1}}empty+=e}return(!empty||!S.wh.length)&&!S.veh.some(v=>v.state==='dock'&&need(v)>0&&has[v.color])}
 function match(c){let b=null;for(const v of S.veh)if(v.state==='dock'&&v.color===c&&need(v)>0&&(!b||v.dockT<b.dockT))b=v;return b}
 
 /* ---------- actions ---------- */
@@ -494,12 +583,13 @@ function fly(x,y,v,c,dur,dl){S.fly.push({x0:x,y0:y,v,c,t:-(dl||0),dur})}
 /* ---------- bonus ---------- */
 function cands(t){
   /* l'aimant ne sert qu'aux véhicules dont la couleur existe encore sur le circuit ou dans les files d'attente */
+  if(t==='magnet'&&FIL)return S.veh.filter(v=>v.state==='dock'&&need(v)>0&&S.q.some(w=>w.c===v.color&&w.n>0));
   if(t==='magnet')return S.veh.filter(v=>v.state==='dock'&&need(v)>0&&(S.loop.includes(v.color)||S.wh.some(w=>w.s===feedSide()&&w.c===v.color&&w.n>0)));
   if(t==='heli')return S.veh.filter(v=>v.state==='park');
   const o=obstacles();return S.veh.filter(v=>v.state==='park'&&!blocker(v,o));
 }
 function check(t){
-  if(t==='magnet'&&!cands(t).length)return S.veh.some(v=>v.state==='dock'&&need(v)>0)?'Plus aucune caisse disponible pour les couleurs des véhicules du quai.':'Faites d’abord venir au moins un véhicule au quai avant d’utiliser l’aimant.';
+  if(t==='magnet'&&!cands(t).length)return S.veh.some(v=>v.state==='dock'&&need(v)>0)?FIL?'Plus aucun passager dans la file pour les couleurs des véhicules du quai.':'Plus aucune caisse disponible pour les couleurs des véhicules du quai.':'Faites d’abord venir au moins un véhicule au quai avant d’utiliser l’aimant.';
   if(t==='heli'&&freeSlot()<0)return'Il faut une place libre au quai pour l’hélicoptère.';
   if(t==='heli'&&!cands(t).length)return'Aucun véhicule à soulever.';
   if(t==='vip'&&S.slots[0].v)return'La place VIP est déjà occupée.';
@@ -524,6 +614,12 @@ function startSel(t,paid){
 function endSel(){if(S)S.sel=null;$('banner').classList.remove('on')}
 function charge(){const s=S.sel;if(!s)return;if(s.paid)save.tokens-=PRICE[s.t];else save.inv[s.t]--;persist()}
 function applyMagnet(v){
+  if(FIL){
+    /* mode File : l'aimant prend dans la file (de la tête vers la fin) les passagers de la couleur du véhicule */
+    charge();endSel();let n=need(v),k=0;const QP=S.qp;
+    for(let r=0;r<S.q.length&&n>0;){const w=S.q[r];if(w.c===v.color){while(w.n>0&&n>0){const p=w.d>=QP.dv?qPos(w.d,w.n-1):QP.ent;fly(p.x,p.y,v,v.color,.5+Math.min(k,30)*.04);w.n--;v.inc++;n--;k++}if(!w.n){S.q.splice(r,1);continue}}r++}
+    arp([700,880,1050]);vib(30);return;
+  }
   charge();endSel();let n=need(v),k=0;
   for(let i=CSL-1;i>=0&&n>0;i--)if(S.loop[i]===v.color){const p=cellPos(i);fly(p.x,p.y,v,v.color,.5+k*.06);S.loop[i]=-1;v.inc++;n--;k++}
   /* s'il en manque sur le circuit, l'aimant les prend dans l'entrepôt */
@@ -568,6 +664,7 @@ function update(dt){
     if(S.veh.every(w=>w.state!=='park'||!hitR(f,footR(w.cx,w.cy,w.ang,w.len,w.dir>3)))){g.t+=dt*sp;if(g.t>.35){const v=g.q.shift();v.state='park';v.pop=.3;parkPos(v);g.t=0;o.push({id:v.id,r:bodyR(v.cx,v.cy,v.ang,v.len)})}}else g.t=0;
   }
   for(const v of S.veh)if(v.state==='park'&&v.myst&&!v.rev&&!blocker(v,o)){v.rev=true;v.pop=.3;snd(900,.06)}
+  if(FIL)updQ(dt,sp);else{
   /* rotation continue de l'anneau : sortie au point 0 (bas, centre), entrées à gauche et à droite */
   const st=60*dt*sp,o0=S.off;S.off=(S.off+st)%PLEN;
   for(let c=0;c<NC;c++){
@@ -577,14 +674,21 @@ function update(dt){
     if(crossed(a,b,ENT[0])&&feedSide()===0)refill(c);else if(crossed(a,b,ENT[1])&&feedSide()===1)refill(c);
   }
   for(let i=0;i<CSL;i++){if(S.pp[i]>0)S.pp[i]-=dt;if(S.it[i]>=0){S.it[i]+=dt*sp/.45;if(S.it[i]>=1)S.it[i]=-1}}
-  {const rk=[0,0];for(const w of S.wh){const t=rk[w.s]++;w.j+=(t-w.j)*Math.min(1,dt*8*sp)}}
+  {const rk=[0,0];for(const w of S.wh){const t=rk[w.s]++;w.j+=(t-w.j)*Math.min(1,dt*8*sp)}}}
   for(let i=S.fly.length-1;i>=0;i--){const f=S.fly[i];f.t+=dt*sp/f.dur;if(f.t>=1){S.fly.splice(i,1);const v=f.v;v.inc--;v.load++;snd(420+v.load*45,.05,'triangle',.05);if(v.load>=v.cap){v.state='full';v.wait=.3;arp([520,780]);vib(30)}}}
   if(S.over)return;
-  if(!S.wh.length&&!S.fly.length&&S.veh.every(v=>v.state==='gone')&&S.loop.every(c=>c<0)){win();return}
+  if(!S.wh.length&&!S.fly.length&&S.veh.every(v=>v.state==='gone')&&S.loop.every(c=>c<0)&&!(FIL&&S.q.length)){win();return}
   const busy=S.fly.length||S.veh.some(v=>v.path||v.state==='full');
   if(!busy&&!S.sel&&freeSlot()<0&&stuck()){S.loseT+=dt;if(S.loseT>.9)lose()}else if(S.loseT>0)S.loseT=0;else S.loseT=Math.min(0,S.loseT+dt);
 }
 
+/* mode File : la file avance d'une rangée quand la rangée de tête est vide ; un passager de tête monte toutes les 0,07 s dans le véhicule du quai de sa couleur */
+function updQ(dt,sp){
+  const q=S.q,QP=S.qp,e=Math.min(1,dt*7*sp),far=QP.dv-QSP*3;
+  for(let r=0;r<q.length;r++){const w=q[r],t=QP.T-QSP*.5-r*QSP;if(t<far&&w.d<far){w.d=t;continue}w.d+=(t-w.d)*e}
+  S.bt-=dt*sp;const h=q[0];
+  if(h&&S.bt<=0&&QP.T-QSP*.5-h.d<3){const v=match(h.c);if(v){const p=qPos(h.d,h.n-1);fly(p.x,p.y,v,h.c,.32);h.n--;v.inc++;S.bt=.07;if(!h.n)q.shift()}}
+}
 /* ---------- dessin ---------- */
 const shc=new Map();
 function SH(h,f){const k=h+f;if(shc.has(k))return shc.get(k);const n=parseInt(h.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const t=f>0?255:0,a=Math.abs(f);r=Math.round(r+(t-r)*a);g=Math.round(g+(t-g)*a);b=Math.round(b+(t-b)*a);const s=`rgb(${r},${g},${b})`;shc.set(k,s);return s}
@@ -623,12 +727,19 @@ function drawBg(){
   for(let x=0;x<=W;x+=42){c.beginPath();c.moveTo(x,0);c.lineTo(x,TOPH);c.stroke()}
   for(let y=0;y<=TOPH;y+=42){c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke()}
   c.lineJoin=c.lineCap='round';
+  if(FIL){
+    /* mode File : enclos de la file (bordure claire, sol foncé, rangées en pointillés) */
+    /* la forme entière est dessinée (contour fermé), la file n'en occupe que la plus grande partie */
+    if(S&&S.qp){const pa=new Path2D();S.qp.P.forEach((p,i)=>i?pa.lineTo(p[0],p[1]):pa.moveTo(p[0],p[1]));if(S.qp.O){S.qp.O.forEach((p,i)=>i?pa.lineTo(p[0],p[1]):pa.moveTo(p[0],p[1]));pa.closePath()}
+      c.strokeStyle='#f3f4f7';c.lineWidth=QBW+10;c.stroke(pa);c.strokeStyle='#9da3b4';c.lineWidth=QBW;c.stroke(pa);
+      c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=1.5;c.setLineDash([7,9]);c.stroke(pa);c.setLineDash([])}
+  }else{
   c.strokeStyle='#f3f4f7';c.lineWidth=TW+10;c.stroke(TRACK);
   c.fillStyle='#f3f4f7';c.fillRect(-10,RC.y-TW/2-5,90,TW+10);c.fillRect(340,RC.y-TW/2-5,90,TW+10);
   c.fillStyle='#868c9b';c.fillRect(-10,RC.y-TW/2,90,TW);c.fillRect(340,RC.y-TW/2,90,TW);
   c.fillStyle='#f3f4f7';c.fillRect(RC.x-22,RC.y+RR,44,TOPH-RC.y-RR);
   c.strokeStyle='#868c9b';c.lineWidth=TW;c.stroke(TRACK);
-  c.fillStyle='#868c9b';c.fillRect(RC.x-17,RC.y+RR,34,TOPH-RC.y-RR);
+  c.fillStyle='#868c9b';c.fillRect(RC.x-17,RC.y+RR,34,TOPH-RC.y-RR);}
   c.fillStyle='#b4b9c4';c.fillRect(0,TOPH,W,ROAD_Y-9-TOPH);
   /* simple trait jaune entre le circuit et le quai */
   c.fillStyle='#f2b705';c.fillRect(0,TOPH,W,3);
@@ -706,8 +817,8 @@ function drawVeh(v,hi){
   ctx.fillStyle='#253445';rr(ctx,-hw+5,-hl+4.5,Wd-10,Math.min(8,cab*.4),3);ctx.fill();
   const cy0=-hl+cab+2.5,ch=hl-3-cy0;
   if(v.len>2){ctx.fillStyle=SH(col,-.12);rr(ctx,-hw+3,cy0,Wd-6,ch,4);ctx.fill()}
-  if(ROS&&(v.state==='park'||v.state==='wait'||(v.state==='go'&&v.Ld>DOCKL+14)))rosRoof(v,cab,cy0,ch,hl,Wd,hide);
-  else if(ROS)rosDock(v,col,Wd,cy0,ch);
+  if((ROS||FIL)&&(v.state==='park'||v.state==='wait'||(v.state==='go'&&v.Ld>DOCKL+14)))rosRoof(v,cab,cy0,ch,hl,Wd,hide);
+  else if(ROS||FIL)rosDock(v,col,Wd,cy0,ch);
   else if(v.state==='park'||v.state==='wait'||(v.state==='go'&&v.Ld>DOCKL+14)){
     const ay=(cy0+hl-3)/2,a=Math.min(ch*.72,20,Wd*.62);
     ctx.fillStyle=v.color===9&&!hide?'#3b3e47':'#fff';ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1.5;ctx.beginPath();
@@ -725,7 +836,7 @@ function drawVeh(v,hi){
   }
   if(hi){ctx.strokeStyle=`rgba(255,210,63,${.65+.35*Math.sin(S.t*8)})`;ctx.lineWidth=3.5;rr(ctx,-hw-4,-hl-4,Wd+8,L+8,10);ctx.stroke()}
   ctx.restore();
-  if(hide&&!ROS){const d=hl-cab/2-1;ctx.fillStyle='#fff';ctx.font='700 16px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x+Math.sin(v.a)*d,y-Math.cos(v.a)*d+1)}
+  if(hide&&!ROS&&!FIL){const d=hl-cab/2-1;ctx.fillStyle='#fff';ctx.font='700 16px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',x+Math.sin(v.a)*d,y-Math.cos(v.a)*d+1)}
   if(v.state==='heli'){ctx.save();ctx.translate(x,y);ctx.rotate(S.t*28);ctx.fillStyle='rgba(30,32,38,.85)';rr(ctx,-34,-3,68,6,3);ctx.fill();rr(ctx,-3,-34,6,68,3);ctx.fill();ctx.restore();ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.arc(x,y,6,0,7);ctx.fill()}
 }
 /* mode Rosace : flèche + capacité écrite sur le toit (chiffre blanc cerné de foncé, toujours à l'endroit) */
@@ -753,24 +864,38 @@ function rosDock(v,col,Wd,cy0,ch){
     for(let i=0;i<v.cap;i++){const r=rows-1-Math.floor(i/2),c=i%2;ctx.fillStyle=i<v.load?SH(col,.3):'rgba(0,0,0,.28)';ctx.beginPath();ctx.arc(-cs/2-1+c*(cs+2),y0+r*(cs+1.5)+cs/2,r0,0,7);ctx.fill()}}
   const n=v.cap-v.load;if(n>0)roofNum(n,gy+gh/2,v.cap>12?16:15,v.a);
 }
+/* mode File : rangées de la fin vers la tête ; les rangées encore hors de l'écran sont comptées sur le badge jaune de l'entrée */
+function drawQ(){
+  const q=S.q,QP=S.qp;let hid=0;
+  for(let r=q.length-1;r>=0;r--){const w=q[r];if(w.d<QP.dv-QSP*.5){hid+=w.n;continue}const p=qRow(w.d);
+    for(let k=0;k<w.n;k++){const o=k-1.5,j=(r*4+k)&1023;person(p.x+p.nx*o+JX[j]*.5,p.y+p.ny*o+JY[j]*.5,w.c,QLW)}}
+  if(hid){const e=QP.ent,x=Math.min(W-28,Math.max(28,e.x)),y=Math.max(14,e.y-QBW/2-14),t='+'+fmt(hid);ctx.font='700 13px Fredoka,sans-serif';const w=Math.max(44,ctx.measureText(t).width+16);
+    ctx.fillStyle='#ffd23f';rr(ctx,x-w/2,y-11,w,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+.5)}
+}
 function draw(){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.drawImage(bg,0,0);
   ctx.setTransform(sc*dpr,0,0,sc*dpr,0,0);
+  if(FIL)drawQ();else{
   for(let i=0;i<CSL;i++){const c=S.loop[i];if(c<0)continue;const p=cellPos(i);let x=p.x,y=p.y,z=CS*p.k*(1+Math.max(0,S.pp[i]));const t=S.it[i];
     /* colonne qui arrive de sa file d'attente */
     if(t>=0){const e=t*t*(3-2*t);x=S.ix[i]+(x-S.ix[i])*e;y=S.iy[i]+(y-S.iy[i])*e;z=CS+(z-CS)*e}
     if(ROS)person(x+JX[i],y+JY[i],c,z*1.04);else crate(x,y,c,z)}
   const hide=[0,0];
   for(const w of S.wh){const x=feedX(w.s,w.j);if(x<-10||x>430){hide[w.s]+=w.n;continue}for(let k=0;k<w.n;k++)if(ROS)person(x,feedY(w.s?3-k:k),w.c,CS);else crate(x,feedY(w.s?3-k:k),w.c,CS)}
-  for(let s=0;s<2;s++)if(hide[s]){const x=s?394:26;ctx.fillStyle='#ffd23f';rr(ctx,x-22,RC.y-77,44,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.font='700 13px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+hide[s],x,RC.y-65.5)}
+  for(let s=0;s<2;s++)if(hide[s]){const x=s?394:26;ctx.fillStyle='#ffd23f';rr(ctx,x-22,RC.y-77,44,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.font='700 13px Fredoka,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('+'+hide[s],x,RC.y-65.5)}}
   drawSlots();
+  if(FIL)for(const v of S.veh)if((v.state==='dock'||v.state==='full')&&v.slot>=0){
+    /* jauge de remplissage sous le véhicule du quai, avec le pourcentage */
+    const x=slotX(v.slot)-21,f=Math.min(1,v.load/v.cap);ctx.fillStyle='rgba(24,26,34,.8)';rr(ctx,x,366,42,12,6);ctx.fill();
+    if(f>0){ctx.fillStyle=COLORS[v.color];rr(ctx,x,366,Math.max(12,42*f),12,6);ctx.fill()}
+    ctx.font=FNT(9.5);ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.lineWidth=2.5;ctx.strokeStyle='rgba(24,26,34,.9)';const t=Math.round(f*100)+' %';ctx.strokeText(t,x+21,372.5);ctx.fillStyle='#fff';ctx.fillText(t,x+21,372.5)}
   for(const g of S.gar)drawGar(g);
   const sel=S.sel,mc=sel&&sel.t==='magnet'?cands('magnet'):null,hiOf=v=>sel&&((mc&&mc.includes(v))||(sel.t!=='magnet'&&v.state==='park'));
   const o=sel&&sel.t==='vip'?obstacles():null;
   for(const v of S.veh)if(v.state==='park')drawVeh(v,hiOf(v)&&(!o||!blocker(v,o)));
   for(const v of S.veh)if(v.state==='dock'||v.state==='full')drawVeh(v,hiOf(v));
   for(const v of S.veh)if(v.state==='go'||v.state==='leave'||v.state==='heli')drawVeh(v,false);
-  if(ROS){
+  if(ROS||FIL){
     /* embarquement : chaque passager saute en trois petits bonds jusqu'au véhicule, puis rapetisse en y entrant */
     for(const f of S.fly){const tx=slotX(f.v.slot),ty=DOCK_Y;if(f.t<0){person(f.x0,f.y0-Math.abs(Math.sin(f.t*9))*2,f.c,CS);continue}
       const t=Math.min(1,f.t),e=t*(2-t);person(f.x0+(tx-f.x0)*e,f.y0+(ty-f.y0)*e-Math.abs(Math.sin(Math.PI*t*3))*9-Math.sin(Math.PI*t)*10,f.c,CS*(1-.45*t*t))}
@@ -841,7 +966,7 @@ function wheelModal(){
 
 /* ---------- victoire / défaite ---------- */
 function win(){
-  const g=gain(S.L);S.over=true;endSel();save.tokens+=g;save.stats.done++;save.stats.earned+=g;if(ROS)save.ros.level=S.L+1;else save.level=S.L+1;persist();arp([523,659,784,1046]);vib([40,60,40]);
+  const g=gain(S.L);S.over=true;endSel();save.tokens+=g;save.stats.done++;save.stats.earned+=g;if(ROS)save.ros.level=S.L+1;else if(FIL)save.fil.level=S.L+1;else save.level=S.L+1;persist();arp([523,659,784,1046]);vib([40,60,40]);
   setTimeout(()=>{
     let free=true;
     modal(`<h2>Niveau ${S.L} réussi !</h2><p class="gain">+${g} jetons</p><p>${fmt(save.stats.done)} niveau${save.stats.done>1?'x':''} réussi${save.stats.done>1?'s':''} · ${fmt(save.stats.earned)} jetons gagnés au total</p>${wheelHTML()}<div class="acts"><button class="big alt" data-a="sp" id="spb">Tourner la roue : gratuit</button><button class="big" data-a="nx">Niveau suivant</button></div>`,
@@ -853,7 +978,7 @@ function lose(){
   S.over=true;endSel();snd(160,.4,'sawtooth',.05);vib(120);
   const hasDock=cands('magnet').length>0,vipOk=!S.slots[0].v&&cands('vip').length>0,canUnl=S.unl<3;
   const lab=t=>save.inv[t]>0?`(${save.inv[t]} en stock)`:`(${PRICE[t]} jetons)`;
-  modal(`<h2>Quai saturé</h2><p>${ROS?'L’anneau est plein et aucun de ses passagers ne correspond aux véhicules du quai.':'L’anneau est plein et aucune de ses caisses ne convient aux véhicules du quai.'} Utilisez un bonus ou recommencez cette partie.</p><div class="acts">`+
+  modal(`<h2>Quai saturé</h2><p>${FIL?'Le quai est complet et aucun de ses véhicules n’est de la couleur des passagers en tête de file.':ROS?'L’anneau est plein et aucun de ses passagers ne correspond aux véhicules du quai.':'L’anneau est plein et aucune de ses caisses ne convient aux véhicules du quai.'} Utilisez un bonus ou recommencez cette partie.</p><div class="acts">`+
     (hasDock?`<button class="big alt" data-a="mg">Aimant ${lab('magnet')}</button>`:'')+
     (vipOk?`<button class="big alt" data-a="vp">Place VIP ${lab('vip')}</button>`:'')+
     (canUnl?`<button class="big alt" data-a="ul">Ouvrir une place (${SLOTP[S.unl]} jetons)</button>`:'')+
@@ -862,30 +987,34 @@ function lose(){
 }
 function resumeLose(){S.over=false;S.loseT=-.5}
 
-/* ---------- mode de jeu : Classique / Rosace ---------- */
+/* ---------- mode de jeu : Classique / Rosace / File ---------- */
+const MNAME={classic:'Classique',rosace:'Rosace',file:'File'};
 const MICO={classic:'<svg viewBox="0 0 48 48"><rect x="4" y="5" width="40" height="38" rx="7" fill="#d3d6de"/><rect x="8" y="9" width="9" height="20" rx="3" fill="#e01b24"/><rect x="20" y="9" width="9" height="13" rx="3" fill="#1a62e0"/><rect x="32" y="9" width="9" height="27" rx="3" fill="#119944"/><rect x="8" y="32" width="21" height="8" rx="3" fill="#ffc400"/><rect x="20" y="25" width="9" height="5" rx="2" fill="#7d2ee0"/></svg>',
+  fil:'<svg viewBox="0 0 48 48"><rect x="2" y="2" width="44" height="44" rx="9" fill="#d3d6de"/><path d="M24 36 11 23a7.5 7.5 0 0 1 13-9 7.5 7.5 0 0 1 13 9z" fill="none" stroke="#f3f4f7" stroke-width="10" stroke-linejoin="round"/><path d="M24 36 11 23a7.5 7.5 0 0 1 13-9 7.5 7.5 0 0 1 13 9z" fill="none" stroke="#1a62e0" stroke-width="6.5" stroke-linejoin="round"/><path d="M24 36v8" stroke="#1a62e0" stroke-width="6.5"/><path d="M33.5 18.5a7.5 7.5 0 0 0-9.5-4.5" fill="none" stroke="#ff6a00" stroke-width="6.5"/></svg>',
   ros:'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#cdd1da" stroke="#fff" stroke-width="2"/><g fill="#e01b24"><rect x="21" y="4" width="6" height="13" rx="2"/></g><rect x="21" y="31" width="6" height="13" rx="2" fill="#1a62e0"/><rect x="4" y="21" width="13" height="6" rx="2" fill="#119944"/><rect x="31" y="21" width="13" height="6" rx="2" fill="#ffc400"/><g transform="rotate(45 24 24)"><rect x="21" y="5" width="6" height="11" rx="2" fill="#7d2ee0"/><rect x="21" y="32" width="6" height="11" rx="2" fill="#ff6a00"/><rect x="5" y="21" width="11" height="6" rx="2" fill="#00aed1"/><rect x="32" y="21" width="11" height="6" rx="2" fill="#ff5ccf"/></g><circle cx="24" cy="21.5" r="3.4" fill="#ffd23f" stroke="#a87a00" stroke-width="1.2"/><path d="M18.5 29.5c0-4 2.5-5 5.5-5s5.5 1 5.5 5z" fill="#ffd23f" stroke="#a87a00" stroke-width="1.2"/></svg>'};
-function modeUI(){const r=save.mode==='rosace',b=$('modeb');b.classList.toggle('ros',r);$('modei').innerHTML=r?MICO.ros:MICO.classic;$('model').textContent=r?'Rosace':'Classique';b.setAttribute('aria-label','Mode de jeu : '+(r?'Rosace':'Classique')+'. Changer de mode')}
-function setMode(m){if(m!=='rosace')m='classic';const ch=save.mode!==m;save.mode=m;persist();modeUI();if(ch||!S)buildLevel(curL())}
+function modeUI(){const m=save.mode,b=$('modeb');b.classList.toggle('ros',m==='rosace');b.classList.toggle('fil',m==='file');$('modei').innerHTML=m==='rosace'?MICO.ros:m==='file'?MICO.fil:MICO.classic;$('model').textContent=MNAME[m];b.setAttribute('aria-label','Mode de jeu : '+MNAME[m]+'. Changer de mode')}
+function setMode(m){if(!MNAME[m])m='classic';const ch=save.mode!==m;save.mode=m;persist();modeUI();if(ch||!S)buildLevel(curL())}
 function modeModal(){
   if(!S||!M.hidden)return;endSel();
-  const r=save.mode==='rosace';
+  const r=save.mode==='rosace',f=save.mode==='file';
   modal(`<h2>Mode de jeu</h2><p>Chaque mode a ses propres niveaux. Jetons et bonus sont communs.</p><div class="modes">
-  <button class="mcard${r?'':' on'}" data-a="cla" aria-pressed="${!r}">${MICO.classic}<b>Classique</b><small>Caisses et parking en grille</small><small>Niveau <b style="font-size:inherit;color:#b06a00">${fmt(save.level)}</b></small></button>
-  <button class="mcard${r?' on':''}" data-a="ros" aria-pressed="${r}">${MICO.ros}<b>Rosace</b><small>Passagers et parking en rond</small><small>Niveau <b style="font-size:inherit;color:#b06a00">${fmt(save.ros.level)}</b></small></button></div>
-  <div class="acts"><button class="big gray" data-a="x">Fermer</button></div>`,{cla(){closeM();setMode('classic')},ros(){closeM();setMode('rosace')},x:closeM});
+  <button class="mcard${r||f?'':' on'}" data-a="cla" aria-pressed="${!r&&!f}">${MICO.classic}<b>Classique</b><small>Caisses et parking en grille</small><small>Niveau <b style="font-size:inherit;color:#b06a00">${fmt(save.level)}</b></small></button>
+  <button class="mcard${r?' on':''}" data-a="ros" aria-pressed="${r}">${MICO.ros}<b>Rosace</b><small>Passagers et parking en rond</small><small>Niveau <b style="font-size:inherit;color:#b06a00">${fmt(save.ros.level)}</b></small></button>
+  <button class="mcard${f?' on':''}" data-a="fil" aria-pressed="${f}">${MICO.fil}<b>File</b><small>File d’attente et parking géant</small><small>Niveau <b style="font-size:inherit;color:#b06a00">${fmt(save.fil.level)}</b></small></button></div>
+  <div class="acts"><button class="big gray" data-a="x">Fermer</button></div>`,{cla(){closeM();setMode('classic')},ros(){closeM();setMode('rosace')},fil(){closeM();setMode('file')},x:closeM});
 }
 
 /* ---------- réglages ---------- */
 function settings(){
   if(!S||!M.hidden)return;endSel();
   const L=S.L;
-  modal(`<h2>Réglages</h2><div class="info"><span>Mode <b>${ROS?'Rosace':'Classique'}</b></span><span>Niveau <b>${L}</b>${isHard(L)?' (difficile)':''}</span><span>Jetons <b>${fmt(save.tokens)}</b></span><span>Niveaux réussis <b>${fmt(save.stats.done)}</b></span><span>Jetons gagnés <b>${fmt(save.stats.earned)}</b></span><span>Gain du niveau <b>+${gain(L)}</b></span></div>
-  <div class="acts" style="margin-bottom:8px"><button class="big alt" data-a="md">Mode de jeu : ${ROS?'Rosace':'Classique'}</button><button class="big alt" data-a="wh">Roue de la chance</button></div><label class="row"><span>Son</span><input type="checkbox" id="o-s"${save.sound?' checked':''}></label><label class="row"><span>Vibrations</span><input type="checkbox" id="o-v"${save.vib?' checked':''}></label>
+  modal(`<h2>Réglages</h2><div class="info"><span>Mode <b>${MNAME[save.mode]}</b></span><span>Niveau <b>${L}</b>${isHard(L)?' (difficile)':''}</span><span>Jetons <b>${fmt(save.tokens)}</b></span><span>Niveaux réussis <b>${fmt(save.stats.done)}</b></span><span>Jetons gagnés <b>${fmt(save.stats.earned)}</b></span><span>Gain du niveau <b>+${gain(L)}</b></span></div>
+  <div class="acts" style="margin-bottom:8px"><button class="big alt" data-a="md">Mode de jeu : ${MNAME[save.mode]}</button><button class="big alt" data-a="wh">Roue de la chance</button></div><label class="row"><span>Son</span><input type="checkbox" id="o-s"${save.sound?' checked':''}></label><label class="row"><span>Vibrations</span><input type="checkbox" id="o-v"${save.vib?' checked':''}></label>
   <details><summary>Comment jouer</summary><ul>
   <li>Touchez un véhicule : il avance tout droit dans le sens de sa flèche. La voie doit être libre jusqu’au bord du parking. Certains véhicules sont de travers (15, 30, 45, 60 ou 75°) : leur voie de sortie est en biais.</li><li>Véhicules cachés (dès le niveau 5) : gris avec un « ? », leur couleur est inconnue. Elle apparaît dès que leur voie de sortie devient libre, par exemple quand vous faites partir le véhicule qui les bloque.</li><li>Garages : quand le véhicule garé devant un garage part, le suivant sort à sa place, souvent d’une autre couleur (le nombre restant est affiché sur le garage).</li>
   <li>Les caisses tournent sans arrêt sur l’anneau. Au passage de la sortie (en bas), elles montent dans les véhicules du quai de leur couleur. Plein, un véhicule part et libère sa place.</li><li>Capacités : petit 4 caisses (1 rangée), moyen 12, grand 20, très grand 32 (dès le niveau 10). Au quai, les gros véhicules affichent le nombre de caisses qu’il leur manque : ils devront attendre l’arrivée de leur couleur.</li><li>Les caisses arrivent par colonnes de 4 d’une seule couleur, en blocs de longueur variable (parfois 10 colonnes ou plus). Deux files d’attente arrivent des bords gauche et droit : on n’en voit que le début (compteurs jaunes). Les remplacements viennent d’abord de la file de gauche ; quand elle est vide, la file de droite prend le relais. Une colonne entièrement chargée dans les véhicules laisse un emplacement vide : il est rempli par la prochaine colonne en attente, quelle que soit sa couleur, quand il arrive en face du tapis de gauche (ou de droite quand celui de gauche est vide). Une colonne entamée garde sa place : choisissez bien les véhicules à mettre au quai.</li>
   <li>Mode Rosace : les véhicules sont garés en rond, tournés vers l’extérieur (tout droit ou en diagonale). Un véhicule sort tout droit dans le sens de sa flèche si rien ne le bloque jusqu’au bord de la rosace, puis fait le tour pour rejoindre le quai. Le nombre écrit sur son toit est son nombre de places (4, 12, 20 ou 32) : il embarque les passagers de sa couleur. Ce mode a ses propres niveaux.</li>
+  <li>Mode File : les passagers attendent en file dans un enclos qui change de forme à chaque niveau (cœur, étoile, ovale, fleur, trèfle, goutte, carré, fer à cheval). Seule la rangée de tête monte, dans le véhicule du quai de sa couleur arrivé le premier ; la file avance quand la rangée de tête est vide. Le parking est géant : véhicules en diagonale, en gros blocs de couleur, qui sortent dans le sens de leur flèche. Places : petit 4, moyen 8, grand 12. Sous chaque véhicule du quai, une jauge indique son remplissage en %. Ce mode a ses propres niveaux.</li>
   <li>Si le quai est complet, que le circuit est plein et qu’aucune caisse ne convient aux véhicules du quai, la partie est perdue.</li>
   <li>Aimant : attire les caisses de la couleur d’un véhicule du quai, depuis le circuit puis l’entrepôt, pour le remplir. Hélicoptère : sort n’importe quel véhicule, même bloqué. VIP : ouvre la place VIP pour un véhicule qui a la voie libre.</li>
   <li>Les places grises s’ouvrent avec des jetons, pour le niveau en cours. Chaque niveau réussi rapporte 100 jetons, puis 1 % de plus par niveau à partir du niveau 40 (101, 102, 103…), et un tour de roue gratuit. Un niveau sur 10 est un niveau difficile.</li></ul></details>
@@ -925,11 +1054,11 @@ $('modeb').onclick=modeModal;
 
 let last=performance.now();
 function frame(t){const dt=Math.min(.05,Math.max(0,(t-last)/1000));last=t;if(S){if(M.hidden){const n=save.speed>5?3:save.speed>3?2:1;for(let i=0;i<n&&M.hidden;i++)update(dt/n)}draw()}requestAnimationFrame(frame)}
-function start(d){merge(d);if(save.mode!=='rosace')save.mode='classic';fit();buildLevel(curL());requestAnimationFrame(frame)}
+function start(d){merge(d);if(!MNAME[save.mode])save.mode='classic';fit();buildLevel(curL());requestAnimationFrame(frame)}
 const hot=window.claude&&window.claude.hot;
 if(hot&&hot.snapshot)hot.snapshot(()=>save);
 if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data||{});
-window.__qe={get ROS(){return ROS},get rosc(){return{RCX,RCY,RPX,RCL}},setMode,modeModal,settings,paramsR,params,curL,get CELL(){return CELL},get S(){return S},get dims(){return{GX,GY,CELL,COLS,ROWS}},dimsFor:dims,update,buildLevel,handleTap,solvable,gen,obstacles,blocker,footR,bodyR,hitR,get save(){return save}};
+window.__qe={get ROS(){return ROS},get FIL(){return FIL},qPathOf,solvableF,paramsF,get rosc(){return{RCX,RCY,RPX,RCL}},setMode,modeModal,settings,paramsR,params,curL,get CELL(){return CELL},get S(){return S},get dims(){return{GX,GY,CELL,COLS,ROWS}},dimsFor:dims,update,buildLevel,handleTap,solvable,gen,obstacles,blocker,footR,bodyR,hitR,get save(){return save}};
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
