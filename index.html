@@ -201,7 +201,7 @@ const footR=(cx,cy,a,len,dg)=>dg?rect(cx,cy,a,vhl(len)+VM,VHW+VM):rect(cx,cy,a,l
 const corrR=(cx,cy,a)=>rect(cx+Math.sin(a)*CORR,cy-Math.cos(a)*CORR,a,CORR,VHW);
 const KEY='quaiexpress.v1';
 /* numéro de version affiché dans les réglages (même numéro que le cache hors ligne) */
-const VER='24';
+const VER='25';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
 const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0},mode:'classic',ros:{level:1,tut:false},fil:{level:1,tut:false}};
@@ -493,7 +493,7 @@ function buildLevel(L){
   S={L,veh:lv.veh,gar:lv.gar,order:lv.order,loop,wh,pp:new Float32Array(CSL),it:new Float32Array(CSL).fill(-1),ix:new Float32Array(CSL),iy:new Float32Array(CSL),off:0,fly:[],
      slots:[{vip:1,open:0,lock:0,v:null},...[0,0,0,0].map(()=>({vip:0,open:1,lock:0,v:null})),...[0,0,0].map(()=>({vip:0,open:0,lock:1,v:null}))],
      unl:0,t:0,over:false,loseT:0,sel:null,q:null,qp:null,bt:0};
-  if(FIL){S.qp=qPathOf(L);S.q=q0.map((w,r)=>({c:w.c,n:w.n,d:S.qp.T-QSP*.5-r*QSP}))}
+  if(FIL){S.qp=qPathOf(L);S.q=q0.map((w,r)=>({c:w.c,n:w.n,id:r,d:S.qp.T-QSP*.5-r*QSP,t:S.qp.T-QSP*.5-r*QSP}))}
   S.veh.forEach(parkPos);
   endSel();closeM();ui();drawBg();
   if(isHard(L))toast('Niveau difficile !',1800);
@@ -682,10 +682,12 @@ function update(dt){
   if(!busy&&!S.sel&&freeSlot()<0&&stuck()){S.loseT+=dt;if(S.loseT>.9)lose()}else if(S.loseT>0)S.loseT=0;else S.loseT=Math.min(0,S.loseT+dt);
 }
 
-/* mode File : la file avance d'une rangée quand la rangée de tête est vide ; un passager de tête monte toutes les 0,07 s dans le véhicule du quai de sa couleur */
+/* mode File : un passager de tête monte toutes les 0,07 s dans le véhicule du quai de sa couleur ;
+   la file avance en continu : chaque passager qui monte fait avancer toutes les rangées qui suivent d'un quart de rangée
+   (la 2e rangée attend à 0,6 rangée de la tête tant que celle-ci n'est pas vide) */
 function updQ(dt,sp){
-  const q=S.q,QP=S.qp,e=Math.min(1,dt*7*sp),far=QP.dv-QSP*3;
-  for(let r=0;r<q.length;r++){const w=q[r],t=QP.T-QSP*.5-r*QSP;if(t<far&&w.d<far){w.d=t;continue}w.d+=(t-w.d)*e}
+  const q=S.q,QP=S.qp,e=Math.min(1,dt*7*sp),far=QP.dv-QSP*3;let c=0;
+  for(let r=0;r<q.length;r++){const w=q[r],t=QP.T-QSP*.5-Math.max(c/4,r&&q[0].n>0?.6:0)*QSP;c+=w.n;w.t=t;if(t<far&&w.d<far){w.d=t;continue}w.d+=(t-w.d)*e}
   S.bt-=dt*sp;const h=q[0];
   if(h&&S.bt<=0&&QP.T-QSP*.5-h.d<3){const v=match(h.c);if(v){const p=qPos(h.d,h.n-1);fly(p.x,p.y,v,h.c,.32);h.n--;v.inc++;S.bt=.07;if(!h.n)q.shift()}}
 }
@@ -868,7 +870,10 @@ function rosDock(v,col,Wd,cy0,ch){
 function drawQ(){
   const q=S.q,QP=S.qp;let hid=0;
   for(let r=q.length-1;r>=0;r--){const w=q[r];if(w.d<QP.dv-QSP*.5){hid+=w.n;continue}const p=qRow(w.d);
-    for(let k=0;k<w.n;k++){const o=k-1.5,j=(r*4+k)&1023;person(p.x+p.nx*o+JX[j]*.5,p.y+p.ny*o+JY[j]*.5,w.c,QLW)}}
+    /* en marche : petits pas (rebond) ; à l'arrêt : léger balancement, chacun à son rythme */
+    const mv=Math.abs(w.t-w.d)>.4;
+    for(let k=0;k<w.n;k++){const o=k-1.5,j=(w.id*4+k)&1023,ph=S.t*(mv?15:2.2)+j*1.7,bx=mv?0:Math.cos(ph*.8)*.45,by=mv?-Math.abs(Math.sin(ph))*2:Math.sin(ph)*.45;
+      person(p.x+p.nx*o+JX[j]*.5+bx,p.y+p.ny*o+JY[j]*.5+by,w.c,QLW)}}
   if(hid){const e=QP.ent,x=Math.min(W-28,Math.max(28,e.x)),y=Math.max(14,e.y-QBW/2-14),t='+'+fmt(hid);ctx.font='700 13px Fredoka,sans-serif';const w=Math.max(44,ctx.measureText(t).width+16);
     ctx.fillStyle='#ffd23f';rr(ctx,x-w/2,y-11,w,22,11);ctx.fill();ctx.fillStyle='#2a2000';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+.5)}
 }
