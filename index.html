@@ -23,6 +23,8 @@ header,footer{display:flex;align-items:center;gap:6px;width:100%;max-width:520px
 .ico{width:32px;height:32px;border:0;border-radius:10px;background:#f58a1f;box-shadow:0 3px 0 #b35e0c;display:grid;place-items:center;padding:0}
 .ico svg{width:20px;height:20px}
 #gear{position:absolute;top:6px;left:6px;z-index:2}
+#brand{position:absolute;top:6px;right:6px;z-index:2;pointer-events:none;background:rgba(20,32,70,.55);color:#fff;border-radius:9px;padding:3px 8px;font-size:11px;line-height:1.15;text-align:right}
+#brand b{display:block;color:#ffd23f;font-size:10px}
 .info{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;background:#eef0f4;border-radius:14px;padding:10px 12px;margin:4px 0 10px;font-size:15px;text-align:left}
 .info b{color:#b06a00}
 .lv{flex:1;text-align:center;font-size:16px}
@@ -97,6 +99,7 @@ details li{margin:6px 0}
 
 <main id="stage">
   <button class="ico" id="gear" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="#fff"><circle cx="12" cy="12" r="8" stroke-width="4" stroke-dasharray="3.2 3.08"/><circle cx="12" cy="12" r="5.2" stroke-width="2.6"/></svg></button>
+  <div id="brand" aria-hidden="true">Quai Express<b>By Eg</b></div>
   <button id="modeb" aria-label="Mode de jeu"><i id="modei"></i><span id="model">Classique</span></button>
   <canvas id="cv" aria-label="Plateau de jeu"></canvas>
   <div id="toast" role="status"></div>
@@ -201,7 +204,7 @@ const footR=(cx,cy,a,len,dg)=>dg?rect(cx,cy,a,vhl(len)+VM,VHW+VM):rect(cx,cy,a,l
 const corrR=(cx,cy,a)=>rect(cx+Math.sin(a)*CORR,cy-Math.cos(a)*CORR,a,CORR,VHW);
 const KEY='quaiexpress.v1';
 /* numéro de version affiché dans les réglages (même numéro que le cache hors ligne) */
-const VER='27';
+const VER='28';
 const $=i=>document.getElementById(i);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d'),M=$('modal'),stage=$('stage');
 const DEF={level:1,tokens:300,inv:{magnet:3,heli:3,vip:3},sound:true,vib:true,speed:1,tut:false,stats:{done:0,earned:0},mode:'classic',ros:{level:1,tut:false},fil:{level:1,tut:false}};
